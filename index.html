@@ -555,6 +555,50 @@
       font-family: inherit;
     }
 
+    /* ── Quality Panel ─────────────────────────────────── */
+    #quality-panel {
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      padding: 5px 12px 6px;
+      flex-shrink: 0;
+    }
+    .quality-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      align-items: center;
+    }
+    .qm-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: default;
+    }
+    .qm-label {
+      color: var(--text3);
+      font-size: 10.5px;
+    }
+    .qm-value {
+      color: var(--text);
+      font-family: 'SF Mono', 'Consolas', monospace;
+      font-size: 11px;
+    }
+    .qm-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .qm-ok    { background: var(--green); }
+    .qm-warn  { background: var(--amber); }
+    .qm-error { background: var(--red); }
+    .qm-na    { background: var(--text3); opacity: 0.4; }
+    .quality-no-cue {
+      font-size: 11px;
+      color: var(--text3);
+      font-style: italic;
+    }
+
     /* ── Timeline ───────────────────────────────────────── */
     #tl-area {
       background: var(--bg);
@@ -753,6 +797,11 @@
       <video id="vid" preload="metadata"></video>
       <div id="sub-overlay"><span id="sub-text"></span></div>
     </div>
+    <div id="quality-panel">
+      <div class="quality-metrics" id="quality-metrics">
+        <span class="quality-no-cue">No active cue</span>
+      </div>
+    </div>
     <div id="vid-controls">
       <button class="ctrl-btn" id="btn-prev" title="Previous frame (←)">⏮</button>
       <button class="ctrl-btn" id="btn-play" title="Play / Pause (Space / S)" style="font-size:17px">▶</button>
@@ -906,6 +955,8 @@ let waveformLoading = false;
 
 let searchQuery = '';
 let searchMatchSet = new Set(); // indices of cues that match the current query
+
+let qualityPanelIdx = -1; // index of the cue currently displayed in the quality panel
 
 function refreshSaveButtonState() {
   // Save is available when we have loaded/synthetic subtitle content or an existing handle.
@@ -1128,6 +1179,7 @@ async function loadVTTFile(file, handle = null, fromPicker = false) {
   fileHandleFromPicker  = fromPicker;
   cues = parseVTT(await file.text());
   activeCueIdx = -1;
+  qualityPanelIdx = -1;
   // Clear search state on new file load
   searchQuery = '';
   searchMatchSet = new Set();
@@ -1139,6 +1191,7 @@ async function loadVTTFile(file, handle = null, fromPicker = false) {
   if (searchMsg) searchMsg.textContent = '';
   renderCueList();
   drawTimeline();
+  updateQualityPanel(-1);
   refreshSaveButtonState();
   document.getElementById('cue-count').textContent = `${cues.length} cues`;
   setDot('saved');
@@ -1598,6 +1651,7 @@ function renderCueList() {
     ta.addEventListener('input', () => {
       cue.text = ta.value;
       autoResizeTa(ta);
+      if (i === qualityPanelIdx) updateQualityPanel(i);
       scheduleSave();
       // Update snippet live while typing
       if (hasSearch) snippet.innerHTML = highlightText(cue.text, searchQuery);
@@ -1659,7 +1713,7 @@ function renderCueList() {
 
     startSpan.addEventListener('click', e => { e.stopPropagation(); setCueTime(i, 'start'); });
     endSpan.addEventListener('click', e => { e.stopPropagation(); setCueTime(i, 'end'); });
-    card.addEventListener('click', () => { vid.currentTime = cue.start; });
+    card.addEventListener('click', () => { vid.currentTime = cue.start; updateQualityPanel(i); });
     card.append(num, ts, snippet, ta, actions);
     container.appendChild(card);
   });
@@ -1684,6 +1738,7 @@ function addCue() {
 
   // Scroll new cue into view and focus its textarea.
   const newIdx = cues.indexOf(newCue);
+  updateQualityPanel(newIdx);
   requestAnimationFrame(() => {
     const container = document.getElementById('cue-list');
     const cards = container.querySelectorAll('.cue-card');
@@ -1702,6 +1757,8 @@ function duplicateCue(idx) {
   const newEnd   = newStart + dur;
   const newCue   = { id: Date.now(), start: newStart, end: newEnd, text: src.text };
   cues.splice(idx + 1, 0, newCue);
+  if (qualityPanelIdx >= idx + 1) updateQualityPanel(qualityPanelIdx + 1);
+  else if (qualityPanelIdx === idx) updateQualityPanel(idx);
   renderCueList();
   drawTimeline();
   document.getElementById('cue-count').textContent = `${cues.length} cues`;
@@ -1712,6 +1769,8 @@ function duplicateCue(idx) {
 function deleteCue(idx) {
   cues.splice(idx, 1);
   if (activeCueIdx >= cues.length) activeCueIdx = -1;
+  if (qualityPanelIdx === idx) updateQualityPanel(-1);
+  else if (qualityPanelIdx > idx) updateQualityPanel(qualityPanelIdx - 1);
   renderCueList();
   drawTimeline();
   document.getElementById('cue-count').textContent = `${cues.length} cues`;
@@ -1727,6 +1786,8 @@ function mergeCueDown(idx) {
   a.end = b.end;
   cues.splice(idx + 1, 1);
   if (activeCueIdx >= cues.length) activeCueIdx = cues.length - 1;
+  if (qualityPanelIdx === idx || qualityPanelIdx === idx + 1) updateQualityPanel(idx);
+  else if (qualityPanelIdx > idx + 1) updateQualityPanel(qualityPanelIdx - 1);
   renderCueList();
   drawTimeline();
   document.getElementById('cue-count').textContent = `${cues.length} cues`;
@@ -1748,6 +1809,7 @@ function updateActiveCue() {
   const newIdx = cues.findIndex(c => t >= c.start && t < c.end);
   if (newIdx === activeCueIdx) return;
   activeCueIdx = newIdx;
+  updateQualityPanel(newIdx);
   const container = document.getElementById('cue-list');
   document.querySelectorAll('.cue-card').forEach((el, i) => {
     const active = i === newIdx;
@@ -1786,6 +1848,7 @@ function setCueTime(idx, part) {
     cue.end = clamp(val, cue.start + MIN_DUR, maxT);
   }
   refreshCueTs(idx);
+  updateQualityPanel(qualityPanelIdx);
   scheduleSave();
   drawTimeline();
 }
@@ -1798,6 +1861,7 @@ function refreshCueTs(idx) {
     parts[0].textContent = fmtTs(cues[idx].start);
     parts[1].textContent = fmtTs(cues[idx].end);
   }
+  if (idx === qualityPanelIdx) updateQualityPanel(idx);
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2156,6 +2220,7 @@ canvas.addEventListener('mouseup', e => {
     // If barely moved = click → seek to block start
     if (movedPx < 4) {
       vid.currentTime = cues[dragState.idx].start;
+      updateQualityPanel(dragState.idx);
     } else {
       cues.sort((a, b) => a.start - b.start);
       renderCueList();
@@ -2263,6 +2328,101 @@ document.addEventListener('keydown', e => {
     input.focus();
   });
 })();
+
+// ═══════════════════════════════════════════════════════
+//  QUALITY  PANEL
+// ═══════════════════════════════════════════════════════
+const QT = {
+  CPS_WARN:   17,
+  CPS_ERROR:  20,
+  CHARS_WARN: 37,
+  CHARS_ERROR: 42,
+  DUR_MIN_WARN:  0.833,
+  DUR_MIN_ERROR: 0.5,
+  DUR_MAX_WARN:  7,
+  DUR_MAX_ERROR: 10,
+  GAP_WARN:  0,   // negative means overlap
+  GAP_ERROR: -0.001,
+};
+
+function cpsStatus(cps) {
+  if (cps > QT.CPS_ERROR)  return 'error';
+  if (cps > QT.CPS_WARN)   return 'warn';
+  return 'ok';
+}
+function charsStatus(maxChars) {
+  if (maxChars > QT.CHARS_ERROR) return 'error';
+  if (maxChars > QT.CHARS_WARN)  return 'warn';
+  return 'ok';
+}
+function durStatus(dur) {
+  if (dur < QT.DUR_MIN_ERROR || dur > QT.DUR_MAX_ERROR) return 'error';
+  if (dur < QT.DUR_MIN_WARN  || dur > QT.DUR_MAX_WARN)  return 'warn';
+  return 'ok';
+}
+function gapStatus(gap) {
+  if (gap == null) return 'na';
+  if (gap <= QT.GAP_ERROR) return 'error';
+  if (gap <= QT.GAP_WARN)  return 'warn';
+  return 'ok';
+}
+
+function makeQmItem(label, valueText, status) {
+  const item = document.createElement('span');
+  item.className = 'qm-item';
+
+  const dot = document.createElement('span');
+  dot.className = 'qm-dot qm-' + status;
+
+  const lbl = document.createElement('span');
+  lbl.className = 'qm-label';
+  lbl.textContent = label + ':';
+
+  const val = document.createElement('span');
+  val.className = 'qm-value';
+  val.textContent = valueText;
+
+  item.append(dot, lbl, val);
+  return item;
+}
+
+function updateQualityPanel(idx) {
+  qualityPanelIdx = idx;
+  const metricsEl = document.getElementById('quality-metrics');
+  if (!metricsEl) return;
+
+  if (idx < 0 || idx >= cues.length) {
+    metricsEl.innerHTML = '<span class="quality-no-cue">No active cue</span>';
+    return;
+  }
+
+  const cue = cues[idx];
+
+  const dur = cue.end - cue.start;
+  const lines = cue.text.split('\n');
+  const chars = cue.text.replace(/\n/g, '').length;
+  const maxLineChars = Math.max(...lines.map(l => l.length));
+  const cps = dur > 0 ? chars / dur : 0;
+
+  const prevCue = idx > 0 ? cues[idx - 1] : null;
+  const nextCue = idx < cues.length - 1 ? cues[idx + 1] : null;
+  const gapPrev = prevCue != null ? cue.start - prevCue.end : null;
+  const gapNext = nextCue != null ? nextCue.start - cue.end : null;
+
+  const fmtGap = (g) => {
+    if (g == null) return '—';
+    return (g >= 0 ? '+' : '') + g.toFixed(3) + 's';
+  };
+
+  metricsEl.innerHTML = '';
+  metricsEl.append(
+    makeQmItem('CPS',        cps.toFixed(1),              cpsStatus(cps)),
+    makeQmItem('Max line',   maxLineChars + ' ch',         charsStatus(maxLineChars)),
+    makeQmItem('Duration',   dur.toFixed(3) + 's',         durStatus(dur)),
+    makeQmItem('Gap prev',   fmtGap(gapPrev),              gapStatus(gapPrev)),
+    makeQmItem('Gap next',   fmtGap(gapNext),              gapStatus(gapNext)),
+  );
+}
 
 // ═══════════════════════════════════════════════════════
 //  UTILS  +  INIT
