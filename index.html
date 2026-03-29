@@ -562,23 +562,6 @@
       padding: 5px 12px 6px;
       flex-shrink: 0;
     }
-    .quality-hdr {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 4px;
-    }
-    .quality-title {
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.9px;
-      text-transform: uppercase;
-      color: var(--text3);
-    }
-    #quality-cue-label {
-      font-size: 11px;
-      color: var(--text2);
-    }
     .quality-metrics {
       display: flex;
       flex-wrap: wrap;
@@ -815,10 +798,6 @@
       <div id="sub-overlay"><span id="sub-text"></span></div>
     </div>
     <div id="quality-panel">
-      <div class="quality-hdr">
-        <span class="quality-title">Quality</span>
-        <span id="quality-cue-label"></span>
-      </div>
       <div class="quality-metrics" id="quality-metrics">
         <span class="quality-no-cue">No active cue</span>
       </div>
@@ -2410,17 +2389,14 @@ function makeQmItem(label, valueText, status) {
 function updateQualityPanel(idx) {
   qualityPanelIdx = idx;
   const metricsEl = document.getElementById('quality-metrics');
-  const labelEl   = document.getElementById('quality-cue-label');
-  if (!metricsEl || !labelEl) return;
+  if (!metricsEl) return;
 
   if (idx < 0 || idx >= cues.length) {
-    labelEl.textContent = '';
     metricsEl.innerHTML = '<span class="quality-no-cue">No active cue</span>';
     return;
   }
 
   const cue = cues[idx];
-  labelEl.textContent = '#' + (idx + 1);
 
   const dur = cue.end - cue.start;
   const lines = cue.text.split('\n');
