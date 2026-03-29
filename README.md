@@ -8,6 +8,7 @@ A lightweight, browser-based editor for WebVTT subtitle files. Edit cues in sync
 - **Video preview** – Open a video file; playback stays in sync with the subtitle list
 - **Timeline** – Waveform, cue blocks, zoom (1×–100×), horizontal scroll; resizable timeline height; cue text wraps to multiple lines when the bar is tall
 - **Cue list** – Click a cue to seek; click start/end time (or the current time next to play) to set via prompt; duplicate or delete cues; list scrolls so the next cue stays visible below the active one
+- **Undo** – Undo button in toolbar and **⌘Z** / **Ctrl+Z** shortcut; restores previous cue state for text edits, time changes, add/delete/duplicate/merge and timeline drags; history is capped at 50 steps and cleared on new file load
 - **Save** – Save button with state (Save / Saved / Saving…); **⌘S** (Ctrl+S) also saves
 - **Subtitle zoom** – Adjust preview font size (1–100%)
 - **Welcome modal** – Brief intro on first load (shortcuts and usage). Click the **VTT Editor** title anytime to show it again.
@@ -31,6 +32,7 @@ Open `index.html` in your browser. No build step or server required. Use a deskt
 | **A** / **←** | Previous frame |
 | **D** / **→** | Next frame |
 | **⌘S** / **Ctrl+S** | Save |
+| **⌘Z** / **Ctrl+Z** | Undo |
 | **Escape** | Close welcome modal (when open) |
 
 ## Development
