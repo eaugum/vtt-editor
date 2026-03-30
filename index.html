@@ -717,7 +717,7 @@
         <p>This tool lets you edit WebVTT subtitle files in sync with a video.</p>
         <p><strong>Get started:</strong> Open a video file and a VTT file using the toolbar buttons, or drag and drop them onto the page. You can also click the empty side panel to open a VTT file, or the timeline bar at the bottom to open a video.</p>
         <p><strong>Editing:</strong> Click a cue in the list to jump to it. Edit text in place. Adjust start and end times by clicking the timecodes in the list, or drag the cue blocks on the timeline. Use the zoom controls to work precisely on long videos.</p>
-        <p><strong>Shortcuts:</strong> <kbd>Space</kbd> or <kbd>S</kbd> play/pause. <kbd>A</kbd>/<kbd>D</kbd> or arrow keys step frame by frame. <kbd>⌘S</kbd> saves.</p>
+        <p><strong>Shortcuts:</strong> <kbd>Space</kbd> or <kbd>S</kbd> play/pause. <kbd>A</kbd>/<kbd>D</kbd> or arrow keys step frame by frame. <kbd>⌘S</kbd> saves. <kbd>⌘Z</kbd> undoes the last editing action.</p>
         <p><strong>Tip:</strong> Theme follows your system; use the ☀/🌙 button to switch. Click the "VTT Editor" title anytime to show this message again.</p>
       </div>
       <div class="welcome-mobile" style="display: none;">
@@ -745,6 +745,11 @@
       <polyline points="14 2 14 8 20 8"/>
       <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
     </svg>Open VTT
+  </button>
+  <button id="btn-undo" disabled title="Undo (⌘Z / Ctrl+Z)">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+    </svg>Undo
   </button>
   <button id="btn-save" class="primary" disabled title="Save VTT (⌘S)">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -821,6 +826,7 @@
         <span><kbd>Space</kbd>/<kbd>S</kbd> play/pause</span>
         <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> frame by frame</span>
         <span><kbd>⌘S</kbd> save</span>
+        <span><kbd>⌘Z</kbd> undo</span>
       </div>
     </div>
   </div>
@@ -957,6 +963,48 @@ let searchQuery = '';
 let searchMatchSet = new Set(); // indices of cues that match the current query
 
 let qualityPanelIdx = -1; // index of the cue currently displayed in the quality panel
+
+// ═══════════════════════════════════════════════════════
+//  UNDO STACK
+// ═══════════════════════════════════════════════════════
+const UNDO_LIMIT = 50;
+let undoStack = [];
+let undoTextTimer = null; // debounce timer for text edits
+
+function snapshotCues() {
+  return cues.map(c => ({ ...c }));
+}
+
+function pushUndo(snapshot) {
+  undoStack.push(snapshot);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  refreshUndoButtonState();
+}
+
+function applyUndo() {
+  if (!undoStack.length) return;
+  cues = undoStack.pop();
+  if (activeCueIdx >= cues.length) activeCueIdx = -1;
+  if (qualityPanelIdx >= cues.length) qualityPanelIdx = -1;
+  searchMatchSet = getSearchMatches();
+  renderCueList();
+  drawTimeline();
+  document.getElementById('cue-count').textContent = `${cues.length} cues`;
+  refreshSaveButtonState();
+  refreshUndoButtonState();
+  updateQualityPanel(qualityPanelIdx);
+  scheduleSave();
+}
+
+function clearUndoStack() {
+  undoStack = [];
+  refreshUndoButtonState();
+}
+
+function refreshUndoButtonState() {
+  const btn = document.getElementById('btn-undo');
+  if (btn) btn.disabled = undoStack.length === 0;
+}
 
 function refreshSaveButtonState() {
   // Save is available when we have loaded/synthetic subtitle content or an existing handle.
@@ -1143,6 +1191,7 @@ function serializeVTT(cues) {
 async function loadVideoFile(file) {
   videoWidth = null;
   videoHeight = null;
+  clearUndoStack();
   vid.src = URL.createObjectURL(file);
   vid.load();
   vid.addEventListener('loadedmetadata', () => {
@@ -1180,6 +1229,7 @@ async function loadVTTFile(file, handle = null, fromPicker = false) {
   cues = parseVTT(await file.text());
   activeCueIdx = -1;
   qualityPanelIdx = -1;
+  clearUndoStack();
   // Clear search state on new file load
   searchQuery = '';
   searchMatchSet = new Set();
@@ -1207,6 +1257,7 @@ document.getElementById('btn-vid').addEventListener('click', openVideoFilePicker
 
 document.getElementById('btn-vtt').addEventListener('click', openVTTFilePicker);
 document.getElementById('btn-save').addEventListener('click', () => saveVTT());
+document.getElementById('btn-undo').addEventListener('click', () => applyUndo());
 document.getElementById('btn-add-cue').addEventListener('click', addCue);
 
 async function openVTTFilePicker() {
@@ -1649,9 +1700,21 @@ function renderCueList() {
     ta.value = cue.text;
     requestAnimationFrame(() => autoResizeTa(ta));
     ta.addEventListener('input', () => {
+      if (!ta._undoPending) {
+        ta._undoSnapshot = snapshotCues();
+        ta._undoPending = true;
+      }
       cue.text = ta.value;
       autoResizeTa(ta);
       if (i === qualityPanelIdx) updateQualityPanel(i);
+      clearTimeout(undoTextTimer);
+      undoTextTimer = setTimeout(() => {
+        if (ta._undoPending) {
+          pushUndo(ta._undoSnapshot);
+          ta._undoPending = false;
+          ta._undoSnapshot = null;
+        }
+      }, 800);
       scheduleSave();
       // Update snippet live while typing
       if (hasSearch) snippet.innerHTML = highlightText(cue.text, searchQuery);
@@ -1722,6 +1785,7 @@ function renderCueList() {
 function addCue() {
   if (!videoFileName || duration <= 0) return;
 
+  pushUndo(snapshotCues());
   const CUE_DUR = 1;
   const start = clamp(vid.currentTime, 0, duration);
   const end = Math.min(start + CUE_DUR, duration);
@@ -1751,6 +1815,7 @@ function addCue() {
 }
 
 function duplicateCue(idx) {
+  pushUndo(snapshotCues());
   const src = cues[idx];
   const dur = src.end - src.start;
   const newStart = src.end;
@@ -1767,6 +1832,7 @@ function duplicateCue(idx) {
 }
 
 function deleteCue(idx) {
+  pushUndo(snapshotCues());
   cues.splice(idx, 1);
   if (activeCueIdx >= cues.length) activeCueIdx = -1;
   if (qualityPanelIdx === idx) updateQualityPanel(-1);
@@ -1780,6 +1846,7 @@ function deleteCue(idx) {
 
 function mergeCueDown(idx) {
   if (idx >= cues.length - 1) return;
+  pushUndo(snapshotCues());
   const a = cues[idx];
   const b = cues[idx + 1];
   a.text = a.text + '\n' + b.text;
@@ -1841,6 +1908,7 @@ function setCueTime(idx, part) {
   if (raw == null || raw.trim() === '') return;
   const val = parseTs(raw.trim());
   if (isNaN(val) || val < 0) return;
+  pushUndo(snapshotCues());
   const maxT = duration > 0 ? duration : Infinity;
   if (part === 'start') {
     cue.start = clamp(val, 0, Math.min(cue.end - MIN_DUR, maxT));
@@ -2154,7 +2222,7 @@ canvas.addEventListener('mousedown', e => {
   const y = e.clientY - r.top;
   const { idx, mode } = hitTest(x, y);
   if (idx >= 0) {
-    dragState = { idx, mode, startX: x, origStart: cues[idx].start, origEnd: cues[idx].end };
+    dragState = { idx, mode, startX: x, origStart: cues[idx].start, origEnd: cues[idx].end, undoSnapshot: snapshotCues() };
     canvas.style.cursor = mode === 'move' ? 'grabbing' : cursorFor(mode);
   } else if (duration) {
     vid.currentTime = x2t(x);
@@ -2167,6 +2235,7 @@ canvas.addEventListener('mousemove', e => {
   const y  = e.clientY - r.top;
 
   if (dragState) {
+    dragState._lastX = x;
     const idx  = dragState.idx;
     const c    = cues[idx];
     const prev = idx > 0             ? cues[idx - 1] : null;
@@ -2222,6 +2291,7 @@ canvas.addEventListener('mouseup', e => {
       vid.currentTime = cues[dragState.idx].start;
       updateQualityPanel(dragState.idx);
     } else {
+      pushUndo(dragState.undoSnapshot);
       cues.sort((a, b) => a.start - b.start);
       renderCueList();
       scheduleSave();
@@ -2232,7 +2302,12 @@ canvas.addEventListener('mouseup', e => {
 });
 
 canvas.addEventListener('mouseleave', () => {
-  if (dragState) { dragState = null; scheduleSave(); }
+  if (dragState) {
+    const movedPx = Math.abs(dragState._lastX !== undefined ? dragState._lastX - dragState.startX : 0);
+    if (movedPx >= 4 && dragState.undoSnapshot) pushUndo(dragState.undoSnapshot);
+    dragState = null;
+    scheduleSave();
+  }
 });
 
 // ═══════════════════════════════════════════════════════
@@ -2301,6 +2376,19 @@ document.addEventListener('keydown', e => {
   if ((e.code === 'ArrowLeft'  || e.key === 'a') && !inInput) { e.preventDefault(); stepFrame(-1); }
   if ((e.code === 'ArrowRight' || e.key === 'd') && !inInput) { e.preventDefault(); stepFrame(1); }
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); saveVTT(); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    // Flush any pending text undo first
+    clearTimeout(undoTextTimer);
+    document.querySelectorAll('.cue-ta').forEach(ta => {
+      if (ta._undoPending) {
+        pushUndo(ta._undoSnapshot);
+        ta._undoPending = false;
+        ta._undoSnapshot = null;
+      }
+    });
+    applyUndo();
+  }
 });
 
 // ═══════════════════════════════════════════════════════
