@@ -35,6 +35,17 @@ Open `index.html` in your browser. No build step or server required. Use a deskt
 | **⌘Z** / **Ctrl+Z** | Undo |
 | **Escape** | Close welcome modal (when open) |
 
+## Save behavior
+
+Opening a VTT file (via the file picker or drag-and-drop) does **not** immediately trigger a save prompt. The file is loaded in read-only view mode until the user actively saves.
+
+| Scenario | First save trigger | Subsequent saves |
+|----------|--------------------|-----------------|
+| File opened via **Open VTT** button | User clicks **Save** / presses **⌘S** | Autosave (900 ms after each edit), or manual save |
+| File loaded via **drag-and-drop** | User clicks **Save** / presses **⌘S** → `showSaveFilePicker` dialog appears | Autosave / manual save using the chosen file |
+
+**Autosave** fires 900 ms after any cue edit, but only once write access has been granted by a prior manual save. Until then the save indicator stays "dirty" (red dot), reminding the user to save manually. Files opened via the picker already have a handle but write permission is still requested on the first explicit save; autosave then handles all subsequent changes silently.
+
 ## Development
 
 Single static HTML file: HTML, CSS, and JavaScript in `index.html`. No dependencies.

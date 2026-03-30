@@ -1270,7 +1270,6 @@ async function openVTTFilePicker() {
       excludeAcceptAllOption: false
     });
     await loadVTTFile(await fh.getFile(), fh, true);
-    saveVTT();
   } catch (e) {
     if (e.name !== 'AbortError') console.error(e);
   }
@@ -1394,7 +1393,6 @@ document.addEventListener('drop', async e => {
       await loadVideoFile(file);
     } else if (file.name.endsWith('.vtt')) {
       await loadVTTFile(file, handle);
-      saveVTT();  // prompt for write permission / save location immediately
     }
   }
 });
