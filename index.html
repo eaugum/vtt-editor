@@ -987,7 +987,7 @@
         <h2>Welcome to VTT Editor</h2>
         <p>This tool lets you edit WebVTT subtitle files in sync with a video.</p>
         <p><strong>Get started:</strong> Open a video file and a VTT file using the toolbar buttons, or drag and drop them onto the page. You can also click the empty side panel to open a VTT file, or the timeline bar at the bottom to open a video.</p>
-        <p><strong>AI transcription:</strong> Load a video and click <strong>Transcribe with AI</strong> in the side panel to automatically generate subtitles. Preview the result before importing — approve to replace existing cues, or cancel to keep them unchanged.</p>
+        <p><strong>AI transcription:</strong> Load a video and click <strong>Transcribe with AI</strong> in the side panel to automatically generate subtitles using OpenAI Whisper. Preview the result before importing — approve to replace existing cues, or cancel to keep them unchanged.</p>
         <p><strong>Editing:</strong> Click a cue in the list to jump to it. Edit text in place. Adjust start and end times by clicking the timecodes in the list, or drag the cue blocks on the timeline. Use the zoom controls to work precisely on long videos.</p>
         <p><strong>Shortcuts:</strong> <kbd>Space</kbd> or <kbd>S</kbd> play/pause. <kbd>A</kbd>/<kbd>D</kbd> or arrow keys step frame by frame. <kbd>⌘S</kbd> saves. <kbd>⌘Z</kbd> undoes the last editing action.</p>
         <p><strong>Tip:</strong> Theme follows your system; use the ☀/🌙 button to switch. Click the "VTT Editor" title anytime to show this message again.</p>
@@ -1005,9 +1005,9 @@
   <div class="tx-modal-box">
     <div class="tx-modal-body">
       <h2 class="tx-modal-title" id="consent-modal-title">Transcribe with AI</h2>
-      <p class="tx-modal-desc">Audio from your video will be sent to an AI API for transcription. No data is stored by this service.</p>
+      <p class="tx-modal-desc">Audio from your video will be sent to OpenAI Whisper for transcription. No data is stored by this service.</p>
       <div class="consent-notice">
-        🔒 Your audio is transmitted securely via HTTPS and processed only for this transcription request. By continuing, you consent to sending this audio to the AI provider.
+        🔒 Your audio is transmitted securely via HTTPS and processed only for this transcription request. By continuing, you consent to sending this audio to OpenAI.
       </div>
       <div class="tx-lang-row">
         <label for="tx-lang-select">Language:</label>
@@ -2998,12 +2998,19 @@ function txOpenPreviewModal(previewCues, usage) {
       if (val == null) return;
       const b = document.createElement('span');
       b.className = 'token-badge';
-      b.textContent = `${label}: ${val.toLocaleString()}`;
+      b.textContent = `${label}: ${typeof val === 'number' ? val.toLocaleString() : val}`;
       tokenRow.appendChild(b);
     };
-    makeBadge('In', usage.inputTokens);
-    makeBadge('Out', usage.outputTokens);
-    makeBadge('Total', usage.totalTokens);
+    // Whisper returns audioDuration + detectedLanguage instead of token counts
+    if (usage.audioDuration != null) {
+      makeBadge('Duration', fmtTs(usage.audioDuration));
+    }
+    if (usage.detectedLanguage) {
+      makeBadge('Language', usage.detectedLanguage);
+    }
+    // Legacy Claude token fields (kept for forward compat)
+    makeBadge('Tokens in', usage.inputTokens);
+    makeBadge('Tokens out', usage.outputTokens);
   }
 
   document.getElementById('preview-modal').classList.remove('hidden');
@@ -3136,7 +3143,8 @@ async function extractAudioAsWav(file) {
   }
 
   const wavMB = (buf.byteLength / 1024 / 1024).toFixed(1);
-  txLog(`WAV ready — ${wavMB} MB`);
+  const warnLarge = parseFloat(wavMB) > 20 ? ' ⚠ large, may be slow' : '';
+  txLog(`WAV ready — ${wavMB} MB${warnLarge}`);
   return { arrayBuffer: buf, mimeType: 'audio/wav' };
 }
 
@@ -3174,10 +3182,10 @@ async function txStartTranscription() {
     txLog('Encoding to base64…');
     const base64 = arrayBufferToBase64(audioBuf);
     const sizeMB = (audioBuf.byteLength / 1024 / 1024).toFixed(1);
-    txLog(`Uploading ${sizeMB} MB to transcription service…`);
+    txLog(`Uploading ${sizeMB} MB to Whisper…`);
 
     // Log a "waiting" message a couple of seconds after upload begins
-    const waitingTimer = setTimeout(() => txLog('Waiting for AI response…'), 2500);
+    const waitingTimer = setTimeout(() => txLog('Transcribing… (this can take a while for long audio)'), 2500);
 
     const resp = await fetch('/api/transcribe', {
       method: 'POST',

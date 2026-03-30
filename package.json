@@ -1,10 +1,10 @@
 {
   "name": "vtt-editor",
   "version": "1.0.0",
-  "description": "WebVTT subtitle editor with Claude transcription",
+  "description": "WebVTT subtitle editor with AI transcription via Whisper",
   "private": true,
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0"
+    "openai": "^4.97.0"
   },
   "engines": {
     "node": ">=18"

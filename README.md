@@ -29,13 +29,13 @@ Open `index.html` via a web server (required for AI transcription). Use a deskto
 
 ## AI transcription setup
 
-Transcription routes through a serverless backend (`/api/transcribe`) to keep the API key off the client.
+Transcription routes through a serverless backend (`/api/transcribe`) to keep the API key off the client. The backend uses **OpenAI Whisper** (`whisper-1`) which is purpose-built for audio transcription and returns accurate word-level timestamps.
 
 1. Deploy to **Vercel** (or any platform that runs Node.js serverless functions).
-2. Add the environment variable `ANTHROPIC_API_KEY` in your deployment settings.
-3. The backend accepts the video file (as base64), calls the Claude API, and returns validated timestamped cues.
+2. Add the environment variable `OPENAI_API_KEY` in your deployment settings.
+3. The frontend extracts audio from the video in-browser (16 kHz mono WAV via Web Audio API), uploads it to the backend, which forwards it to Whisper and returns validated timestamped cue segments.
 
-> **Privacy:** When you click Transcribe, audio from your video is sent to Anthropic's API. A consent notice is shown before each transcription.
+> **Privacy:** When you click Transcribe, audio extracted from your video is sent to OpenAI's Whisper API. A consent notice is shown before each transcription.
 
 ## Keyboard shortcuts
 
