@@ -3264,10 +3264,12 @@ async function txStartTranscription() {
     // Decode to mono PCM + detect leading silence
     const { mono, sampleRate, silenceOffsetSec } = await extractAudioMono(_capturedVideoFile);
 
-    // ── Split into chunks that fit within Whisper's 25 MB limit ───────
-    // 16-bit PCM: 2 bytes/sample → max samples = (MAX_WAV_BYTES - 44) / 2
-    // Use 20 MB per chunk to leave headroom (base64 overhead ~1.37×).
-    const MAX_WAV_BYTES   = 20 * 1024 * 1024;
+    // ── Split into chunks that fit within Vercel's 4.5 MB request limit ──
+    // Vercel hard-caps all serverless request bodies at 4.5 MB regardless
+    // of bodyParser settings. base64 overhead is ×4/3, so:
+    //   3 MB WAV → ~4.0 MB base64 JSON → safely under 4.5 MB.
+    // At 16 kHz 16-bit mono (32 KB/s) each chunk is ≈ 96 s of audio.
+    const MAX_WAV_BYTES   = 3 * 1024 * 1024;
     const MAX_CHUNK_SAMP  = Math.floor((MAX_WAV_BYTES - 44) / 2);
     const totalSamples    = mono.length;
     const numChunks       = Math.ceil(totalSamples / MAX_CHUNK_SAMP);
