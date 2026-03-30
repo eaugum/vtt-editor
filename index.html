@@ -860,6 +860,55 @@
     }
     .tx-lang-select:focus { border-color: var(--accent); }
 
+    /* API key row */
+    .tx-apikey-row {
+      margin-top: 12px;
+    }
+    .tx-apikey-row label {
+      display: block;
+      font-size: 12px;
+      color: var(--text3);
+      margin-bottom: 4px;
+    }
+    .tx-apikey-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .tx-apikey-input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 5px 32px 5px 9px;
+      outline: none;
+      font-family: 'SF Mono', 'Consolas', monospace;
+      transition: border-color 0.12s;
+    }
+    .tx-apikey-input::placeholder { color: var(--text3); font-family: inherit; }
+    .tx-apikey-input:focus { border-color: var(--accent); }
+    .tx-apikey-toggle {
+      position: absolute;
+      right: 4px;
+      background: transparent;
+      border: none;
+      color: var(--text3);
+      cursor: pointer;
+      padding: 2px 4px;
+      font-size: 13px;
+      border-radius: 4px;
+      line-height: 1;
+    }
+    .tx-apikey-toggle:hover { color: var(--text); background: var(--btn-hover-bg); }
+    .tx-apikey-hint {
+      font-size: 11px;
+      color: var(--text3);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
     /* ── Progress modal ─────────────────────────────────── */
     #progress-modal .tx-modal-box { max-width: 480px; }
     #progress-modal .tx-spinner {
@@ -1031,6 +1080,15 @@
           <option value="Chinese">Chinese</option>
           <option value="Arabic">Arabic</option>
         </select>
+      </div>
+      <div class="tx-apikey-row">
+        <label for="tx-apikey-input">OpenAI API key</label>
+        <div class="tx-apikey-wrap">
+          <input type="password" id="tx-apikey-input" class="tx-apikey-input"
+            placeholder="sk-…" autocomplete="off" spellcheck="false">
+          <button type="button" class="tx-apikey-toggle" id="tx-apikey-toggle" title="Show/hide key" tabindex="-1">👁</button>
+        </div>
+        <p class="tx-apikey-hint">Your key is stored locally in your browser and never logged by this service.</p>
       </div>
       <div class="tx-modal-actions">
         <button type="button" id="consent-proceed" class="primary">Transcribe</button>
@@ -2954,6 +3012,9 @@ function txShowConsentOrProceed() {
 }
 
 function txOpenConsentModal() {
+  // Repopulate key field from localStorage each time the modal opens
+  const inp = document.getElementById('tx-apikey-input');
+  if (inp && !inp.value) inp.value = txLoadApiKey();
   document.getElementById('consent-modal').classList.remove('hidden');
 }
 function txCloseConsentModal() {
@@ -3082,7 +3143,7 @@ function txClearLog() {
   if (timerEl) timerEl.textContent = '0:00';
 }
 
-// ── Audio extraction (16 kHz mono WAV) ───────────────
+// ── Audio extraction (16 kHz mono WAV) + silence trimming ────────────
 async function extractAudioAsWav(file) {
   txLog('Reading video file…');
   const arrayBuffer = await file.arrayBuffer();
@@ -3102,16 +3163,45 @@ async function extractAudioAsWav(file) {
   // Mix down to mono at 16 kHz (audioCtx already did the resampling)
   const numCh = audioBuffer.numberOfChannels;
   const len   = audioBuffer.length;
+  const sampleRate = 16000;
   const mono  = new Float32Array(len);
   for (let ch = 0; ch < numCh; ch++) {
     const data = audioBuffer.getChannelData(ch);
     for (let i = 0; i < len; i++) mono[i] += data[i] / numCh;
   }
 
+  // ── Detect leading silence ─────────────────────────────────────────
+  // Use 20 ms analysis windows; silence = RMS below -45 dBFS threshold.
+  const WINDOW_SAMPLES = Math.round(sampleRate * 0.02); // 20 ms
+  const SILENCE_THRESHOLD = 0.006;                       // ≈ -44 dBFS
+  const MIN_SPEECH_WINDOWS = 3;                          // 3 consecutive windows above threshold
+  let silenceSamples = 0;
+  let consecutiveSpeech = 0;
+  for (let i = 0; i < len - WINDOW_SAMPLES; i += WINDOW_SAMPLES) {
+    let sumSq = 0;
+    for (let j = i; j < i + WINDOW_SAMPLES; j++) sumSq += mono[j] * mono[j];
+    const rms = Math.sqrt(sumSq / WINDOW_SAMPLES);
+    if (rms >= SILENCE_THRESHOLD) {
+      consecutiveSpeech++;
+      if (consecutiveSpeech >= MIN_SPEECH_WINDOWS) {
+        // Back up to the start of the first speech window
+        silenceSamples = Math.max(0, i - (MIN_SPEECH_WINDOWS - 1) * WINDOW_SAMPLES);
+        break;
+      }
+    } else {
+      consecutiveSpeech = 0;
+    }
+  }
+  const silenceOffsetSec = silenceSamples / sampleRate;
+  if (silenceOffsetSec > 0.1) {
+    txLog(`Detected ${silenceOffsetSec.toFixed(2)}s leading silence — will offset cue times`);
+  }
+
+  // Trim the silent prefix before encoding so Whisper sees speech from t=0
+  const trimmedMono = silenceSamples > 0 ? mono.subarray(silenceSamples) : mono;
+
   txLog('Encoding WAV…');
-  // Build a 16-bit PCM WAV
-  const numSamples = mono.length;
-  const sampleRate = 16000;
+  const numSamples = trimmedMono.length;
   const byteRate   = sampleRate * 2; // 16-bit mono
   const dataSize   = numSamples * 2;
   const buf        = new ArrayBuffer(44 + dataSize);
@@ -3124,7 +3214,7 @@ async function extractAudioAsWav(file) {
   view.setUint32(4,  36 + dataSize, true);
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);       // PCM chunk size
+  view.setUint32(16, 16, true);
   view.setUint16(20, 1,  true);       // PCM format
   view.setUint16(22, 1,  true);       // mono
   view.setUint32(24, sampleRate, true);
@@ -3134,10 +3224,9 @@ async function extractAudioAsWav(file) {
   writeStr(36, 'data');
   view.setUint32(40, dataSize, true);
 
-  // Convert float32 → int16
   let off = 44;
   for (let i = 0; i < numSamples; i++) {
-    const s = Math.max(-1, Math.min(1, mono[i]));
+    const s = Math.max(-1, Math.min(1, trimmedMono[i]));
     view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
     off += 2;
   }
@@ -3145,7 +3234,7 @@ async function extractAudioAsWav(file) {
   const wavMB = (buf.byteLength / 1024 / 1024).toFixed(1);
   const warnLarge = parseFloat(wavMB) > 20 ? ' ⚠ large, may be slow' : '';
   txLog(`WAV ready — ${wavMB} MB${warnLarge}`);
-  return { arrayBuffer: buf, mimeType: 'audio/wav' };
+  return { arrayBuffer: buf, mimeType: 'audio/wav', silenceOffsetSec };
 }
 
 // ── Chunked base64 ────────────────────────────────────
@@ -3175,9 +3264,14 @@ async function txStartTranscription() {
   const langSel = document.getElementById('tx-lang-select');
   const language = langSel ? langSel.value : 'auto';
 
+  // Read and persist the API key
+  const apikeyInput = document.getElementById('tx-apikey-input');
+  const clientKey = apikeyInput ? apikeyInput.value.trim() : '';
+  txSaveApiKey(clientKey);
+
   try {
     // Extract audio in-browser to reduce payload size (video → 16 kHz mono WAV)
-    const { arrayBuffer: audioBuf, mimeType } = await extractAudioAsWav(_capturedVideoFile);
+    const { arrayBuffer: audioBuf, mimeType, silenceOffsetSec } = await extractAudioAsWav(_capturedVideoFile);
 
     txLog('Encoding to base64…');
     const base64 = arrayBufferToBase64(audioBuf);
@@ -3190,7 +3284,13 @@ async function txStartTranscription() {
     const resp = await fetch('/api/transcribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audioBase64: base64, mimeType, language }),
+      body: JSON.stringify({
+        audioBase64: base64,
+        mimeType,
+        language,
+        clientKey,
+        audioOffset: silenceOffsetSec,
+      }),
     });
     clearTimeout(waitingTimer);
 
@@ -3243,8 +3343,30 @@ function txApproveImport() {
   txClosePreviewModal();
 }
 
+const TX_APIKEY_STORAGE = 'vtteditor_tx_apikey_v1';
+
+function txSaveApiKey(val) {
+  if (val) localStorage.setItem(TX_APIKEY_STORAGE, val);
+  else localStorage.removeItem(TX_APIKEY_STORAGE);
+}
+function txLoadApiKey() {
+  return localStorage.getItem(TX_APIKEY_STORAGE) || '';
+}
+
 // ── Wire up all modal buttons ─────────────────────────
 (function initTranscribeUI() {
+  // Populate API key field from localStorage when modal opens
+  const apikeyInput = document.getElementById('tx-apikey-input');
+  const apikeyToggle = document.getElementById('tx-apikey-toggle');
+  if (apikeyInput) apikeyInput.value = txLoadApiKey();
+  if (apikeyToggle) {
+    apikeyToggle.addEventListener('click', () => {
+      const isPassword = apikeyInput.type === 'password';
+      apikeyInput.type = isPassword ? 'text' : 'password';
+      apikeyToggle.textContent = isPassword ? '🙈' : '👁';
+    });
+  }
+
   // Consent
   document.getElementById('consent-proceed').addEventListener('click', () => {
     txStartTranscription();
