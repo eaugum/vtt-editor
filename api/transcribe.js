@@ -76,6 +76,7 @@ export default async function handler(req, res) {
     }
 
     const transcript = await client.audio.transcriptions.create(whisperParams);
+    const usage = extractUsage(transcript);
     const rawSegments = transcript.segments || [];
     const cues = [];
     const MAX_CHARS = 80;
@@ -103,6 +104,9 @@ export default async function handler(req, res) {
     return res.status(200).json({
       cues,
       usage: {
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        totalTokens: usage.totalTokens,
         audioDuration: transcript.duration ? Math.round(transcript.duration) : null,
         detectedLanguage: transcript.language ?? null,
       },
@@ -139,4 +143,15 @@ function splitText(text, maxChars) {
   }
   if (current.trim()) parts.push(current.trim());
   return parts.length ? parts : [text];
+}
+
+function extractUsage(transcript) {
+  const usage = transcript?.usage || {};
+  const inputTokens = usage.input_tokens ?? usage.prompt_tokens ?? usage.inputTokens ?? null;
+  const outputTokens = usage.output_tokens ?? usage.completion_tokens ?? usage.outputTokens ?? null;
+  const totalTokens = usage.total_tokens ?? usage.totalTokens
+    ?? (typeof inputTokens === 'number' && typeof outputTokens === 'number'
+      ? inputTokens + outputTokens
+      : null);
+  return { inputTokens, outputTokens, totalTokens };
 }

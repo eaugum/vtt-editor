@@ -3109,24 +3109,24 @@ function txOpenPreviewModal(previewCues, usage) {
   }
 
   tokenRow.innerHTML = '';
-  if (usage) {
-    const makeBadge = (label, val) => {
-      if (val == null) return;
-      const b = document.createElement('span');
-      b.className = 'token-badge';
-      b.textContent = `${label}: ${typeof val === 'number' ? val.toLocaleString() : val}`;
-      tokenRow.appendChild(b);
-    };
-    // Whisper returns audioDuration + detectedLanguage instead of token counts
+  const makeBadge = (label, val) => {
+    const b = document.createElement('span');
+    b.className = 'token-badge';
+    b.textContent = `${label}: ${typeof val === 'number' ? val.toLocaleString() : val}`;
+    tokenRow.appendChild(b);
+  };
+  if (!usage) {
+    makeBadge('Token usage', 'Token usage unavailable');
+  } else {
+    makeBadge('Input tokens', usage.inputTokens ?? 'N/A');
+    makeBadge('Output tokens', usage.outputTokens ?? 'N/A');
+    makeBadge('Total tokens', usage.totalTokens ?? 'N/A');
     if (usage.audioDuration != null) {
       makeBadge('Duration', fmtTs(usage.audioDuration));
     }
     if (usage.detectedLanguage) {
       makeBadge('Language', usage.detectedLanguage);
     }
-    // Legacy Claude token fields (kept for forward compat)
-    makeBadge('Tokens in', usage.inputTokens);
-    makeBadge('Tokens out', usage.outputTokens);
   }
 
   document.getElementById('preview-modal').classList.remove('hidden');
@@ -3336,6 +3336,13 @@ async function txStartTranscription() {
     const allCues = [];
     let   totalDuration    = 0;
     let   detectedLanguage = null;
+    let   totalInputTokens = 0;
+    let   totalOutputTokens = 0;
+    let   totalTokens = 0;
+    let   hasAnyUsage = false;
+    let   hasInputTokens = false;
+    let   hasOutputTokens = false;
+    let   hasTotalTokens = false;
 
     for (let ci = 0; ci < numChunks; ci++) {
       const chunkStart  = ci * MAX_CHUNK_SAMP;
@@ -3385,9 +3392,22 @@ async function txStartTranscription() {
 
       const data = await resp.json();
       allCues.push(...(data.cues || []));
+      if (data.usage) hasAnyUsage = true;
       if (data.usage?.audioDuration) totalDuration += data.usage.audioDuration;
       if (!detectedLanguage && data.usage?.detectedLanguage) {
         detectedLanguage = data.usage.detectedLanguage;
+      }
+      if (typeof data.usage?.inputTokens === 'number') {
+        totalInputTokens += data.usage.inputTokens;
+        hasInputTokens = true;
+      }
+      if (typeof data.usage?.outputTokens === 'number') {
+        totalOutputTokens += data.usage.outputTokens;
+        hasOutputTokens = true;
+      }
+      if (typeof data.usage?.totalTokens === 'number') {
+        totalTokens += data.usage.totalTokens;
+        hasTotalTokens = true;
       }
     }
 
@@ -3398,10 +3418,15 @@ async function txStartTranscription() {
     txCloseProgressModal();
 
     txPendingCues  = allCues;
-    txPendingUsage = {
+    txPendingUsage = hasAnyUsage ? {
+      inputTokens: hasInputTokens ? totalInputTokens : null,
+      outputTokens: hasOutputTokens ? totalOutputTokens : null,
+      totalTokens: hasTotalTokens
+        ? totalTokens
+        : (hasInputTokens && hasOutputTokens ? totalInputTokens + totalOutputTokens : null),
       audioDuration: totalDuration || null,
       detectedLanguage: detectedLanguage || null,
-    };
+    } : null;
     txOpenPreviewModal(txPendingCues, txPendingUsage);
 
   } catch (err) {
