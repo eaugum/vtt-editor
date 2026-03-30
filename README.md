@@ -6,7 +6,7 @@ A lightweight, browser-based editor for WebVTT subtitle files. Edit cues in sync
 
 - **Load and edit WebVTT** – Open a VTT file and edit cue text, start and end times
 - **Video preview** – Open a video file; playback stays in sync with the subtitle list
-- **AI transcription** – Load a video and click **Transcribe with AI** to automatically generate timestamped subtitle cues. A preview modal shows the result before importing; approve to replace existing cues, or cancel to keep them unchanged. Token usage (input/output/total) is shown after a successful run. Language defaults to auto-detect with optional manual override.
+- **AI transcription** – Load a video and click **Transcribe with AI** to automatically generate timestamped subtitle cues. A preview modal shows the result before importing; approve to replace existing cues, or cancel to keep them unchanged. Estimated run cost in USD is shown after a successful run. Language defaults to auto-detect with optional manual override.
 - **Timeline** – Waveform, cue blocks, zoom (1×–100×), horizontal scroll; resizable timeline height; cue text wraps to multiple lines when the bar is tall
 - **Cue list** – Click a cue to seek; click start/end time (or the current time next to play) to set via prompt; duplicate or delete cues; list scrolls so the next cue stays visible below the active one
 - **Undo** – Undo button in toolbar and **⌘Z** / **Ctrl+Z** shortcut; restores previous cue state for text edits, time changes, add/delete/duplicate/merge and timeline drags; history is capped at 50 steps and cleared on new file load
@@ -33,7 +33,8 @@ Transcription routes through a serverless backend (`/api/transcribe`) to keep th
 
 1. Deploy to **Vercel** (or any platform that runs Node.js serverless functions).
 2. Add the environment variable `OPENAI_API_KEY` in your deployment settings.
-3. The frontend extracts audio from the video in-browser (16 kHz mono WAV via Web Audio API), uploads it to the backend, which forwards it to Whisper and returns validated timestamped cue segments.
+3. Add `TRANSCRIBE_USD_PER_MINUTE` to configure estimated transcription cost in USD per minute (example: `0.006`).
+4. The frontend extracts audio from the video in-browser (16 kHz mono WAV via Web Audio API), uploads it to the backend, which forwards it to Whisper and returns validated timestamped cue segments.
 
 > **Privacy:** When you click Transcribe, audio extracted from your video is sent to OpenAI's Whisper API. A consent notice is shown before each transcription.
 
@@ -61,4 +62,4 @@ Opening a VTT file (via the file picker or drag-and-drop) does **not** immediate
 
 ## Development
 
-Single static HTML file: HTML, CSS, and JavaScript in `index.html`. Backend: `api/transcribe.js` (Vercel serverless, requires `@anthropic-ai/sdk`).
+Single static HTML file: HTML, CSS, and JavaScript in `index.html`. Backend: `api/transcribe.js` (Vercel serverless, requires `openai`).

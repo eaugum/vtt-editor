@@ -5,6 +5,7 @@ import { toFile } from 'openai/uploads';
 // so the raw WAV must be ≤ 3.3 MB to fit inside 4.5 MB of JSON.
 const MAX_FILE_MB    = 3.5;
 const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+const DEFAULT_USD_PER_MINUTE = 0.006;
 
 const ALLOWED_MIME_TYPES = [
   'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/webm',
@@ -76,6 +77,7 @@ export default async function handler(req, res) {
     }
 
     const transcript = await client.audio.transcriptions.create(whisperParams);
+    const usage = extractUsage(transcript);
     const rawSegments = transcript.segments || [];
     const cues = [];
     const MAX_CHARS = 80;
@@ -103,8 +105,13 @@ export default async function handler(req, res) {
     return res.status(200).json({
       cues,
       usage: {
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        totalTokens: usage.totalTokens,
+        audioDurationSeconds: typeof transcript.duration === 'number' ? transcript.duration : null,
         audioDuration: transcript.duration ? Math.round(transcript.duration) : null,
         detectedLanguage: transcript.language ?? null,
+        estimatedCostUsd: estimateCostUsd(transcript.duration),
       },
     });
   } catch (err) {
@@ -139,4 +146,29 @@ function splitText(text, maxChars) {
   }
   if (current.trim()) parts.push(current.trim());
   return parts.length ? parts : [text];
+}
+
+function extractUsage(transcript) {
+  const usage = transcript?.usage || {};
+  const inputTokens = usage.input_tokens ?? usage.prompt_tokens ?? usage.inputTokens ?? null;
+  const outputTokens = usage.output_tokens ?? usage.completion_tokens ?? usage.outputTokens ?? null;
+  const totalTokens = usage.total_tokens ?? usage.totalTokens
+    ?? (typeof inputTokens === 'number' && typeof outputTokens === 'number'
+      ? inputTokens + outputTokens
+      : null);
+  return { inputTokens, outputTokens, totalTokens };
+}
+
+function estimateCostUsd(audioSeconds) {
+  if (typeof audioSeconds !== 'number' || audioSeconds <= 0) return null;
+  const usdPerMinute = parseUsdPerMinute();
+  return (audioSeconds / 60) * usdPerMinute;
+}
+
+function parseUsdPerMinute() {
+  const raw = process.env.TRANSCRIBE_USD_PER_MINUTE;
+  if (!raw) return DEFAULT_USD_PER_MINUTE;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_USD_PER_MINUTE;
+  return parsed;
 }
