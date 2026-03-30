@@ -1249,6 +1249,7 @@
       <button class="ctrl-btn" id="tl-zoom-out" title="Timeline zoom out" disabled>−</button>
       <span id="tl-zoom-label" class="tl-zoom-disp" title="Click for 1×">1×</span>
       <button class="ctrl-btn" id="tl-zoom-in" title="Timeline zoom in">+</button>
+      <button class="ctrl-btn" id="btn-extend-next" title="Extend selected cue to next cue start" disabled>Extend to next block</button>
       <div class="sep"></div>
       <div class="kbd-hints">
         <span><kbd>Space</kbd>/<kbd>S</kbd> play/pause</span>
@@ -1448,6 +1449,43 @@ function refreshAddCueButtonState() {
   btn.title = canAddCue
     ? 'Add new cue at playhead (1s)'
     : 'Open a video first to add cues';
+}
+
+function getNextCueIdx(idx) {
+  if (idx < 0 || idx >= cues.length - 1) return -1;
+  return idx + 1;
+}
+
+function canExtendCueToNext(idx) {
+  const nextIdx = getNextCueIdx(idx);
+  if (nextIdx < 0) return false;
+  const cue = cues[idx];
+  const nextCue = cues[nextIdx];
+  return nextCue.start > cue.start + MIN_DUR && cue.end !== nextCue.start;
+}
+
+function refreshExtendButtonState() {
+  const btn = document.getElementById('btn-extend-next');
+  if (!btn) return;
+  const hasSelectedCue = qualityPanelIdx >= 0 && qualityPanelIdx < cues.length;
+  btn.disabled = !hasSelectedCue || !canExtendCueToNext(qualityPanelIdx);
+}
+
+function extendCueToNext(idx) {
+  if (!canExtendCueToNext(idx)) return false;
+  const nextIdx = getNextCueIdx(idx);
+  if (nextIdx < 0) return false;
+
+  pushUndo(snapshotCues());
+  cues[idx].end = cues[nextIdx].start;
+
+  refreshCueTs(idx);
+  renderCueList();
+  drawTimeline();
+  refreshSaveButtonState();
+  refreshExtendButtonState();
+  scheduleSave();
+  return true;
 }
 
 function getSearchMatches() {
@@ -1691,6 +1729,10 @@ document.getElementById('btn-vtt').addEventListener('click', openVTTFilePicker);
 document.getElementById('btn-save').addEventListener('click', () => saveVTT());
 document.getElementById('btn-undo').addEventListener('click', () => applyUndo());
 document.getElementById('btn-add-cue').addEventListener('click', addCue);
+document.getElementById('btn-extend-next').addEventListener('click', () => {
+  if (qualityPanelIdx < 0 || qualityPanelIdx >= cues.length) return;
+  extendCueToNext(qualityPanelIdx);
+});
 
 async function openVTTFilePicker() {
   try {
@@ -2762,6 +2804,18 @@ canvas.addEventListener('mouseleave', () => {
   }
 });
 
+canvas.addEventListener('dblclick', e => {
+  const r = canvas.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+  const { idx } = hitTest(x, y);
+  if (idx < 0) return;
+  e.preventDefault();
+  vid.currentTime = cues[idx].start;
+  updateQualityPanel(idx);
+  extendCueToNext(idx);
+});
+
 // ═══════════════════════════════════════════════════════
 //  SCROLL: HORIZONTAL = SEEK, VERTICAL = ZOOM
 // ═══════════════════════════════════════════════════════
@@ -2928,6 +2982,7 @@ function makeQmItem(label, valueText, status) {
 
 function updateQualityPanel(idx) {
   qualityPanelIdx = idx;
+  refreshExtendButtonState();
   const metricsEl = document.getElementById('quality-metrics');
   if (!metricsEl) return;
 
