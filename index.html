@@ -175,6 +175,9 @@
     #btn-save.saving { background: var(--amber); border-color: var(--amber); color: #fff; }
     #btn-save.error { background: var(--red); border-color: var(--red); color: #fff; }
     #btn-save.error:hover:not(:disabled) { background: #dc2626; border-color: #dc2626; }
+    #btn-save.needs-save { background: var(--red); border-color: var(--red); color: #fff; }
+    #btn-save.needs-save:hover:not(:disabled) { background: #dc2626; border-color: #dc2626; }
+    [data-theme="light"] #btn-save.needs-save:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
 
     /* ── Drop overlay ──────────────────────────────────── */
@@ -1339,7 +1342,13 @@ async function saveVTT() {
 }
 
 function scheduleSave() {
-  setDot('dirty');
+  // Show red button when autosave can't run (no write access yet) so the user
+  // knows they must save manually first. Use the default dirty state otherwise.
+  if (!fileHandle || !fileHandleFromPicker) {
+    setDot('needs-save');
+  } else {
+    setDot('dirty');
+  }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(autoSave, 900);
 }
@@ -1354,7 +1363,7 @@ async function autoSave() {
     await w.close();
     setDot('saved');
   } catch (_) {
-    setDot('dirty');  // keep red — user needs to save manually
+    setDot('needs-save');  // keep red — user needs to save manually
   }
 }
 
@@ -1520,7 +1529,7 @@ document.getElementById('status-area').addEventListener('mouseleave', e => {
 function setDot(state) {
   const btn = document.getElementById('btn-save');
   const label = document.getElementById('btn-save-label');
-  btn.classList.remove('dirty', 'saving', 'saved', 'error');
+  btn.classList.remove('dirty', 'saving', 'saved', 'error', 'needs-save');
   if (state && state !== 'idle') btn.classList.add(state);
   label.textContent = state === 'saving' ? 'Saving' : state === 'saved' ? 'Saved' : 'Save';
 }
