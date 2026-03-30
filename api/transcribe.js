@@ -6,8 +6,18 @@ const ALLOWED_MIME_TYPES = [
   'video/mp4', 'video/webm', 'video/quicktime',
 ];
 
-const MAX_FILE_MB = 25;
+// 16 kHz mono WAV at ~32 KB/s → 60 min ≈ 115 MB uncompressed, but in practice
+// audio is resampled in-browser so payloads are much smaller. Allow up to 100 MB.
+const MAX_FILE_MB = 100;
 const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '110mb',
+    },
+  },
+};
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -32,12 +42,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Missing audioBase64 field' });
   }
   if (!mimeType || !ALLOWED_MIME_TYPES.includes(mimeType)) {
-    return res.status(400).json({ error: 'Unsupported or missing mimeType' });
+    return res.status(400).json({ error: `Unsupported mimeType: ${mimeType}` });
   }
 
   const byteLength = Math.ceil(audioBase64.length * 0.75);
   if (byteLength > MAX_FILE_BYTES) {
-    return res.status(413).json({ error: `File too large (max ${MAX_FILE_MB} MB)` });
+    return res.status(413).json({ error: `Audio too large (${(byteLength / 1024 / 1024).toFixed(1)} MB). Max ${MAX_FILE_MB} MB.` });
   }
 
   const langInstruction = language && language !== 'auto'
@@ -59,6 +69,8 @@ ${langInstruction}`;
 
   const userPrompt = `Please transcribe this audio file into subtitle cues. Return ONLY a JSON array.`;
 
+  // Claude's messages API accepts audio/* MIME types directly.
+  // If the client sent a video/* type for some reason, normalise to audio/mpeg.
   const audioMediaType = mimeType.startsWith('video/') ? 'audio/mpeg' : mimeType;
 
   try {
@@ -100,7 +112,7 @@ ${langInstruction}`;
       if (!Array.isArray(cues)) throw new Error('Response is not an array');
     } catch (parseErr) {
       return res.status(502).json({
-        error: 'Failed to parse Claude response as JSON',
+        error: 'Failed to parse AI response as JSON',
         raw: rawText.slice(0, 500),
       });
     }
@@ -126,7 +138,7 @@ ${langInstruction}`;
       },
     });
   } catch (err) {
-    console.error('Claude API error:', err);
+    console.error('AI API error:', err);
     const status = err?.status || 500;
     return res.status(status).json({ error: err?.message || 'Transcription failed' });
   }

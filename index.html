@@ -861,6 +861,7 @@
     .tx-lang-select:focus { border-color: var(--accent); }
 
     /* ── Progress modal ─────────────────────────────────── */
+    #progress-modal .tx-modal-box { max-width: 480px; }
     #progress-modal .tx-spinner {
       width: 36px; height: 36px;
       border: 3px solid var(--border);
@@ -870,18 +871,43 @@
       margin: 0 auto 14px;
     }
     @keyframes tx-spin { to { transform: rotate(360deg); } }
+    .tx-progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
     #progress-modal .tx-progress-text {
-      text-align: center;
       font-size: 13px;
       color: var(--text2);
       line-height: 1.55;
     }
-    #progress-modal .tx-progress-sub {
-      text-align: center;
-      font-size: 11.5px;
+    .tx-timer {
+      font-family: 'SF Mono', 'Consolas', monospace;
+      font-size: 13px;
       color: var(--text3);
-      margin-top: 6px;
+      min-width: 3.5em;
+      text-align: right;
     }
+    .tx-log {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      margin-top: 14px;
+      max-height: 160px;
+      overflow-y: auto;
+      text-align: left;
+      font-family: 'SF Mono', 'Consolas', monospace;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+    .tx-log::-webkit-scrollbar { width: 4px; }
+    .tx-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .tx-log-line { display: flex; gap: 8px; }
+    .tx-log-ts { color: var(--text3); flex-shrink: 0; }
+    .tx-log-msg { color: var(--text2); word-break: break-word; }
 
     /* ── Preview modal ──────────────────────────────────── */
     #preview-modal .tx-modal-box { max-width: 520px; }
@@ -1017,10 +1043,15 @@
 <!-- ── Progress modal ─────────────────────── -->
 <div id="progress-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
   <div class="tx-modal-box">
-    <div class="tx-modal-body" style="text-align:center; padding: 32px 24px;">
-      <div class="tx-spinner"></div>
-      <p class="tx-progress-text" id="progress-modal-title">Transcribing audio with Claude…</p>
-      <p class="tx-progress-sub">This may take a minute for long videos.</p>
+    <div class="tx-modal-body" style="padding: 28px 24px;">
+      <div style="text-align:center; margin-bottom:4px;">
+        <div class="tx-spinner"></div>
+        <div class="tx-progress-header">
+          <p class="tx-progress-text" id="progress-modal-title">Preparing…</p>
+          <span class="tx-timer" id="tx-timer">0:00</span>
+        </div>
+      </div>
+      <div class="tx-log" id="tx-log" aria-live="polite" aria-label="Transcription log"></div>
     </div>
   </div>
 </div>
@@ -2991,11 +3022,143 @@ function txCloseErrorModal() {
   document.getElementById('error-modal').classList.add('hidden');
 }
 
+// ── Timer + log helpers ───────────────────────────────
+let _txTimerStart = 0;
+let _txTimerInterval = null;
+
+function txTimerElapsed() {
+  return ((Date.now() - _txTimerStart) / 1000);
+}
+function txFmtElapsed(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+function txStartTimer() {
+  _txTimerStart = Date.now();
+  const timerEl = document.getElementById('tx-timer');
+  if (timerEl) timerEl.textContent = '0:00';
+  clearInterval(_txTimerInterval);
+  _txTimerInterval = setInterval(() => {
+    const el = document.getElementById('tx-timer');
+    if (el) el.textContent = txFmtElapsed(txTimerElapsed());
+  }, 500);
+}
+function txStopTimer() {
+  clearInterval(_txTimerInterval);
+  _txTimerInterval = null;
+}
+
+function txLog(msg) {
+  const logEl = document.getElementById('tx-log');
+  const titleEl = document.getElementById('progress-modal-title');
+  if (titleEl) titleEl.textContent = msg;
+  if (!logEl) return;
+  const ts = txFmtElapsed(txTimerElapsed());
+  const line = document.createElement('div');
+  line.className = 'tx-log-line';
+  const tsSpan = document.createElement('span');
+  tsSpan.className = 'tx-log-ts';
+  tsSpan.textContent = ts;
+  const msgSpan = document.createElement('span');
+  msgSpan.className = 'tx-log-msg';
+  msgSpan.textContent = msg;
+  line.append(tsSpan, msgSpan);
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function txClearLog() {
+  const logEl = document.getElementById('tx-log');
+  if (logEl) logEl.innerHTML = '';
+  const timerEl = document.getElementById('tx-timer');
+  if (timerEl) timerEl.textContent = '0:00';
+}
+
+// ── Audio extraction (16 kHz mono WAV) ───────────────
+async function extractAudioAsWav(file) {
+  txLog('Reading video file…');
+  const arrayBuffer = await file.arrayBuffer();
+
+  txLog('Decoding audio…');
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  let audioBuffer;
+  try {
+    audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+  } finally {
+    await audioCtx.close();
+  }
+
+  txLog(`Audio decoded — ${audioBuffer.numberOfChannels}ch, ${audioBuffer.sampleRate} Hz, ${audioBuffer.duration.toFixed(1)}s`);
+  txLog('Resampling to 16 kHz mono…');
+
+  // Mix down to mono at 16 kHz (audioCtx already did the resampling)
+  const numCh = audioBuffer.numberOfChannels;
+  const len   = audioBuffer.length;
+  const mono  = new Float32Array(len);
+  for (let ch = 0; ch < numCh; ch++) {
+    const data = audioBuffer.getChannelData(ch);
+    for (let i = 0; i < len; i++) mono[i] += data[i] / numCh;
+  }
+
+  txLog('Encoding WAV…');
+  // Build a 16-bit PCM WAV
+  const numSamples = mono.length;
+  const sampleRate = 16000;
+  const byteRate   = sampleRate * 2; // 16-bit mono
+  const dataSize   = numSamples * 2;
+  const buf        = new ArrayBuffer(44 + dataSize);
+  const view       = new DataView(buf);
+
+  function writeStr(off, str) {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  }
+  writeStr(0, 'RIFF');
+  view.setUint32(4,  36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);       // PCM chunk size
+  view.setUint16(20, 1,  true);       // PCM format
+  view.setUint16(22, 1,  true);       // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate,   true);
+  view.setUint16(32, 2,          true); // block align
+  view.setUint16(34, 16,         true); // bits per sample
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  // Convert float32 → int16
+  let off = 44;
+  for (let i = 0; i < numSamples; i++) {
+    const s = Math.max(-1, Math.min(1, mono[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    off += 2;
+  }
+
+  const wavMB = (buf.byteLength / 1024 / 1024).toFixed(1);
+  txLog(`WAV ready — ${wavMB} MB`);
+  return { arrayBuffer: buf, mimeType: 'audio/wav' };
+}
+
+// ── Chunked base64 ────────────────────────────────────
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const CHUNK = 8192;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+}
+
 async function txStartTranscription() {
   txCloseConsentModal();
+  txClearLog();
   txOpenProgressModal();
+  txStartTimer();
 
   if (!_capturedVideoFile) {
+    txStopTimer();
     txCloseProgressModal();
     txOpenErrorModal('Video file is not available. Please reload the video and try again.');
     return;
@@ -3005,38 +3168,44 @@ async function txStartTranscription() {
   const language = langSel ? langSel.value : 'auto';
 
   try {
-    const arrayBuf = await _capturedVideoFile.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuf);
-    // Chunked base64 to avoid "Maximum call stack size exceeded" on large files
-    let binary = '';
-    const CHUNK = 8192;
-    for (let i = 0; i < bytes.length; i += CHUNK) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-    }
-    const base64 = btoa(binary);
-    const mimeType = _capturedVideoFile.type || 'video/mp4';
+    // Extract audio in-browser to reduce payload size (video → 16 kHz mono WAV)
+    const { arrayBuffer: audioBuf, mimeType } = await extractAudioAsWav(_capturedVideoFile);
+
+    txLog('Encoding to base64…');
+    const base64 = arrayBufferToBase64(audioBuf);
+    const sizeMB = (audioBuf.byteLength / 1024 / 1024).toFixed(1);
+    txLog(`Uploading ${sizeMB} MB to transcription service…`);
+
+    // Log a "waiting" message a couple of seconds after upload begins
+    const waitingTimer = setTimeout(() => txLog('Waiting for AI response…'), 2500);
 
     const resp = await fetch('/api/transcribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ audioBase64: base64, mimeType, language }),
     });
-
-    txCloseProgressModal();
+    clearTimeout(waitingTimer);
 
     if (!resp.ok) {
       let errMsg = `Server error ${resp.status}`;
       try { const j = await resp.json(); errMsg = j.error || errMsg; } catch {}
+      txStopTimer();
+      txCloseProgressModal();
       txOpenErrorModal(errMsg);
       return;
     }
 
+    txLog('Processing response…');
     const data = await resp.json();
+    txStopTimer();
+    txCloseProgressModal();
+
     txPendingCues  = data.cues || [];
     txPendingUsage = data.usage || null;
     txOpenPreviewModal(txPendingCues, txPendingUsage);
 
   } catch (err) {
+    txStopTimer();
     txCloseProgressModal();
     txOpenErrorModal(err.message || 'Network error — could not reach the transcription service.');
   }
