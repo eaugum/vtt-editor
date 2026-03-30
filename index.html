@@ -3116,11 +3116,12 @@ function txOpenPreviewModal(previewCues, usage) {
     tokenRow.appendChild(b);
   };
   if (!usage) {
-    makeBadge('Token usage', 'Token usage unavailable');
+    makeBadge('Cost (USD)', 'Cost estimate unavailable');
   } else {
-    makeBadge('Input tokens', usage.inputTokens ?? 'N/A');
-    makeBadge('Output tokens', usage.outputTokens ?? 'N/A');
-    makeBadge('Total tokens', usage.totalTokens ?? 'N/A');
+    const costText = typeof usage.estimatedCostUsd === 'number'
+      ? '$' + usage.estimatedCostUsd.toFixed(4)
+      : 'Cost estimate unavailable';
+    makeBadge('Cost (USD)', costText);
     if (usage.audioDuration != null) {
       makeBadge('Duration', fmtTs(usage.audioDuration));
     }
@@ -3335,14 +3336,11 @@ async function txStartTranscription() {
 
     const allCues = [];
     let   totalDuration    = 0;
+    let   totalDurationSec = 0;
     let   detectedLanguage = null;
-    let   totalInputTokens = 0;
-    let   totalOutputTokens = 0;
-    let   totalTokens = 0;
+    let   totalCostUsd = 0;
     let   hasAnyUsage = false;
-    let   hasInputTokens = false;
-    let   hasOutputTokens = false;
-    let   hasTotalTokens = false;
+    let   hasEstimatedCost = false;
 
     for (let ci = 0; ci < numChunks; ci++) {
       const chunkStart  = ci * MAX_CHUNK_SAMP;
@@ -3394,20 +3392,15 @@ async function txStartTranscription() {
       allCues.push(...(data.cues || []));
       if (data.usage) hasAnyUsage = true;
       if (data.usage?.audioDuration) totalDuration += data.usage.audioDuration;
+      if (typeof data.usage?.audioDurationSeconds === 'number') {
+        totalDurationSec += data.usage.audioDurationSeconds;
+      }
       if (!detectedLanguage && data.usage?.detectedLanguage) {
         detectedLanguage = data.usage.detectedLanguage;
       }
-      if (typeof data.usage?.inputTokens === 'number') {
-        totalInputTokens += data.usage.inputTokens;
-        hasInputTokens = true;
-      }
-      if (typeof data.usage?.outputTokens === 'number') {
-        totalOutputTokens += data.usage.outputTokens;
-        hasOutputTokens = true;
-      }
-      if (typeof data.usage?.totalTokens === 'number') {
-        totalTokens += data.usage.totalTokens;
-        hasTotalTokens = true;
+      if (typeof data.usage?.estimatedCostUsd === 'number') {
+        totalCostUsd += data.usage.estimatedCostUsd;
+        hasEstimatedCost = true;
       }
     }
 
@@ -3419,12 +3412,8 @@ async function txStartTranscription() {
 
     txPendingCues  = allCues;
     txPendingUsage = hasAnyUsage ? {
-      inputTokens: hasInputTokens ? totalInputTokens : null,
-      outputTokens: hasOutputTokens ? totalOutputTokens : null,
-      totalTokens: hasTotalTokens
-        ? totalTokens
-        : (hasInputTokens && hasOutputTokens ? totalInputTokens + totalOutputTokens : null),
-      audioDuration: totalDuration || null,
+      estimatedCostUsd: hasEstimatedCost ? totalCostUsd : null,
+      audioDuration: totalDurationSec > 0 ? Math.round(totalDurationSec) : (totalDuration || null),
       detectedLanguage: detectedLanguage || null,
     } : null;
     txOpenPreviewModal(txPendingCues, txPendingUsage);
