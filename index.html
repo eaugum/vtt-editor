@@ -3143,8 +3143,40 @@ function txClearLog() {
   if (timerEl) timerEl.textContent = '0:00';
 }
 
-// ── Audio extraction (16 kHz mono WAV) + silence trimming ────────────
-async function extractAudioAsWav(file) {
+// ── PCM WAV encoder (builds a valid WAV from a Float32Array slice) ────
+function encodeWav(samples, sampleRate) {
+  const numSamples = samples.length;
+  const dataSize   = numSamples * 2;
+  const buf        = new ArrayBuffer(44 + dataSize);
+  const view       = new DataView(buf);
+  function ws(off, str) {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  }
+  ws(0, 'RIFF');
+  view.setUint32(4,  36 + dataSize,   true);
+  ws(8, 'WAVE');
+  ws(12, 'fmt ');
+  view.setUint32(16, 16,              true); // PCM chunk size
+  view.setUint16(20, 1,               true); // PCM format
+  view.setUint16(22, 1,               true); // mono
+  view.setUint32(24, sampleRate,      true);
+  view.setUint32(28, sampleRate * 2,  true); // byte rate
+  view.setUint16(32, 2,               true); // block align
+  view.setUint16(34, 16,              true); // bits per sample
+  ws(36, 'data');
+  view.setUint32(40, dataSize,        true);
+  let off = 44;
+  for (let i = 0; i < numSamples; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    off += 2;
+  }
+  return buf;
+}
+
+// ── Audio extraction: decode → mono PCM + silence detection ──────────
+// Returns { mono: Float32Array, sampleRate, silenceOffsetSec }
+async function extractAudioMono(file) {
   txLog('Reading video file…');
   const arrayBuffer = await file.arrayBuffer();
 
@@ -3157,13 +3189,12 @@ async function extractAudioAsWav(file) {
     await audioCtx.close();
   }
 
-  txLog(`Audio decoded — ${audioBuffer.numberOfChannels}ch, ${audioBuffer.sampleRate} Hz, ${audioBuffer.duration.toFixed(1)}s`);
-  txLog('Resampling to 16 kHz mono…');
+  const sampleRate = audioBuffer.sampleRate; // 16000
+  txLog(`Audio decoded — ${audioBuffer.numberOfChannels}ch, ${sampleRate} Hz, ${audioBuffer.duration.toFixed(1)}s`);
+  txLog('Mixing down to mono…');
 
-  // Mix down to mono at 16 kHz (audioCtx already did the resampling)
   const numCh = audioBuffer.numberOfChannels;
   const len   = audioBuffer.length;
-  const sampleRate = 16000;
   const mono  = new Float32Array(len);
   for (let ch = 0; ch < numCh; ch++) {
     const data = audioBuffer.getChannelData(ch);
@@ -3171,25 +3202,21 @@ async function extractAudioAsWav(file) {
   }
 
   // ── Detect leading silence ─────────────────────────────────────────
-  // Use 20 ms analysis windows; silence = RMS below -45 dBFS threshold.
-  const WINDOW_SAMPLES = Math.round(sampleRate * 0.02); // 20 ms
-  const SILENCE_THRESHOLD = 0.006;                       // ≈ -44 dBFS
-  const MIN_SPEECH_WINDOWS = 3;                          // 3 consecutive windows above threshold
+  const WINDOW_SAMPLES  = Math.round(sampleRate * 0.02); // 20 ms
+  const SILENCE_THRESH  = 0.006;                          // ≈ −44 dBFS
+  const MIN_SPEECH_WIN  = 3;
   let silenceSamples = 0;
-  let consecutiveSpeech = 0;
+  let consecutive    = 0;
   for (let i = 0; i < len - WINDOW_SAMPLES; i += WINDOW_SAMPLES) {
     let sumSq = 0;
     for (let j = i; j < i + WINDOW_SAMPLES; j++) sumSq += mono[j] * mono[j];
-    const rms = Math.sqrt(sumSq / WINDOW_SAMPLES);
-    if (rms >= SILENCE_THRESHOLD) {
-      consecutiveSpeech++;
-      if (consecutiveSpeech >= MIN_SPEECH_WINDOWS) {
-        // Back up to the start of the first speech window
-        silenceSamples = Math.max(0, i - (MIN_SPEECH_WINDOWS - 1) * WINDOW_SAMPLES);
+    if (Math.sqrt(sumSq / WINDOW_SAMPLES) >= SILENCE_THRESH) {
+      if (++consecutive >= MIN_SPEECH_WIN) {
+        silenceSamples = Math.max(0, i - (MIN_SPEECH_WIN - 1) * WINDOW_SAMPLES);
         break;
       }
     } else {
-      consecutiveSpeech = 0;
+      consecutive = 0;
     }
   }
   const silenceOffsetSec = silenceSamples / sampleRate;
@@ -3197,44 +3224,8 @@ async function extractAudioAsWav(file) {
     txLog(`Detected ${silenceOffsetSec.toFixed(2)}s leading silence — will offset cue times`);
   }
 
-  // Trim the silent prefix before encoding so Whisper sees speech from t=0
-  const trimmedMono = silenceSamples > 0 ? mono.subarray(silenceSamples) : mono;
-
-  txLog('Encoding WAV…');
-  const numSamples = trimmedMono.length;
-  const byteRate   = sampleRate * 2; // 16-bit mono
-  const dataSize   = numSamples * 2;
-  const buf        = new ArrayBuffer(44 + dataSize);
-  const view       = new DataView(buf);
-
-  function writeStr(off, str) {
-    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
-  }
-  writeStr(0, 'RIFF');
-  view.setUint32(4,  36 + dataSize, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1,  true);       // PCM format
-  view.setUint16(22, 1,  true);       // mono
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, byteRate,   true);
-  view.setUint16(32, 2,          true); // block align
-  view.setUint16(34, 16,         true); // bits per sample
-  writeStr(36, 'data');
-  view.setUint32(40, dataSize, true);
-
-  let off = 44;
-  for (let i = 0; i < numSamples; i++) {
-    const s = Math.max(-1, Math.min(1, trimmedMono[i]));
-    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-    off += 2;
-  }
-
-  const wavMB = (buf.byteLength / 1024 / 1024).toFixed(1);
-  const warnLarge = parseFloat(wavMB) > 20 ? ' ⚠ large, may be slow' : '';
-  txLog(`WAV ready — ${wavMB} MB${warnLarge}`);
-  return { arrayBuffer: buf, mimeType: 'audio/wav', silenceOffsetSec };
+  const trimmed = silenceSamples > 0 ? mono.subarray(silenceSamples) : mono;
+  return { mono: trimmed, sampleRate, silenceOffsetSec };
 }
 
 // ── Chunked base64 ────────────────────────────────────
@@ -3270,46 +3261,92 @@ async function txStartTranscription() {
   txSaveApiKey(clientKey);
 
   try {
-    // Extract audio in-browser to reduce payload size (video → 16 kHz mono WAV)
-    const { arrayBuffer: audioBuf, mimeType, silenceOffsetSec } = await extractAudioAsWav(_capturedVideoFile);
+    // Decode to mono PCM + detect leading silence
+    const { mono, sampleRate, silenceOffsetSec } = await extractAudioMono(_capturedVideoFile);
 
-    txLog('Encoding to base64…');
-    const base64 = arrayBufferToBase64(audioBuf);
-    const sizeMB = (audioBuf.byteLength / 1024 / 1024).toFixed(1);
-    txLog(`Uploading ${sizeMB} MB to Whisper…`);
+    // ── Split into chunks that fit within Vercel's 4.5 MB request limit ──
+    // Vercel hard-caps all serverless request bodies at 4.5 MB regardless
+    // of bodyParser settings. base64 overhead is ×4/3, so:
+    //   3 MB WAV → ~4.0 MB base64 JSON → safely under 4.5 MB.
+    // At 16 kHz 16-bit mono (32 KB/s) each chunk is ≈ 96 s of audio.
+    const MAX_WAV_BYTES   = 3 * 1024 * 1024;
+    const MAX_CHUNK_SAMP  = Math.floor((MAX_WAV_BYTES - 44) / 2);
+    const totalSamples    = mono.length;
+    const numChunks       = Math.ceil(totalSamples / MAX_CHUNK_SAMP);
 
-    // Log a "waiting" message a couple of seconds after upload begins
-    const waitingTimer = setTimeout(() => txLog('Transcribing… (this can take a while for long audio)'), 2500);
-
-    const resp = await fetch('/api/transcribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        audioBase64: base64,
-        mimeType,
-        language,
-        clientKey,
-        audioOffset: silenceOffsetSec,
-      }),
-    });
-    clearTimeout(waitingTimer);
-
-    if (!resp.ok) {
-      let errMsg = `Server error ${resp.status}`;
-      try { const j = await resp.json(); errMsg = j.error || errMsg; } catch {}
-      txStopTimer();
-      txCloseProgressModal();
-      txOpenErrorModal(errMsg);
-      return;
+    if (numChunks > 1) {
+      txLog(`Audio too large for one request — splitting into ${numChunks} chunks…`);
     }
 
-    txLog('Processing response…');
-    const data = await resp.json();
+    const allCues = [];
+    let   totalDuration    = 0;
+    let   detectedLanguage = null;
+
+    for (let ci = 0; ci < numChunks; ci++) {
+      const chunkStart  = ci * MAX_CHUNK_SAMP;
+      const chunkEnd    = Math.min(chunkStart + MAX_CHUNK_SAMP, totalSamples);
+      const chunkSamples = mono.subarray(chunkStart, chunkEnd);
+
+      // Wall-clock offset for this chunk (relative to original video)
+      const chunkTimeOffset = silenceOffsetSec + (chunkStart / sampleRate);
+
+      if (numChunks > 1) {
+        const chunkStartSec = (chunkStart / sampleRate).toFixed(1);
+        const chunkEndSec   = (chunkEnd   / sampleRate).toFixed(1);
+        txLog(`Chunk ${ci + 1}/${numChunks}: ${chunkStartSec}s – ${chunkEndSec}s`);
+      }
+
+      txLog(`Encoding WAV (chunk ${ci + 1})…`);
+      const wavBuf  = encodeWav(chunkSamples, sampleRate);
+      const wavMB   = (wavBuf.byteLength / 1024 / 1024).toFixed(1);
+      txLog(`Uploading ${wavMB} MB to Whisper…`);
+
+      const waitingTimer = setTimeout(
+        () => txLog(`Transcribing chunk ${ci + 1}/${numChunks}…`),
+        2500
+      );
+
+      const resp = await fetch('/api/transcribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64: arrayBufferToBase64(wavBuf),
+          mimeType: 'audio/wav',
+          language,
+          clientKey,
+          audioOffset: chunkTimeOffset,
+        }),
+      });
+      clearTimeout(waitingTimer);
+
+      if (!resp.ok) {
+        let errMsg = `Server error ${resp.status} on chunk ${ci + 1}`;
+        try { const j = await resp.json(); errMsg = j.error || errMsg; } catch {}
+        txStopTimer();
+        txCloseProgressModal();
+        txOpenErrorModal(errMsg);
+        return;
+      }
+
+      const data = await resp.json();
+      allCues.push(...(data.cues || []));
+      if (data.usage?.audioDuration) totalDuration += data.usage.audioDuration;
+      if (!detectedLanguage && data.usage?.detectedLanguage) {
+        detectedLanguage = data.usage.detectedLanguage;
+      }
+    }
+
+    txLog('All chunks done — merging cues…');
+    allCues.sort((a, b) => a.start - b.start);
+
     txStopTimer();
     txCloseProgressModal();
 
-    txPendingCues  = data.cues || [];
-    txPendingUsage = data.usage || null;
+    txPendingCues  = allCues;
+    txPendingUsage = {
+      audioDuration: totalDuration || null,
+      detectedLanguage: detectedLanguage || null,
+    };
     txOpenPreviewModal(txPendingCues, txPendingUsage);
 
   } catch (err) {
