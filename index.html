@@ -961,6 +961,7 @@
         <h2>Welcome to VTT Editor</h2>
         <p>This tool lets you edit WebVTT subtitle files in sync with a video.</p>
         <p><strong>Get started:</strong> Open a video file and a VTT file using the toolbar buttons, or drag and drop them onto the page. You can also click the empty side panel to open a VTT file, or the timeline bar at the bottom to open a video.</p>
+        <p><strong>AI transcription:</strong> Load a video and click <strong>Transcribe with AI</strong> in the side panel to automatically generate subtitles. Preview the result before importing — approve to replace existing cues, or cancel to keep them unchanged.</p>
         <p><strong>Editing:</strong> Click a cue in the list to jump to it. Edit text in place. Adjust start and end times by clicking the timecodes in the list, or drag the cue blocks on the timeline. Use the zoom controls to work precisely on long videos.</p>
         <p><strong>Shortcuts:</strong> <kbd>Space</kbd> or <kbd>S</kbd> play/pause. <kbd>A</kbd>/<kbd>D</kbd> or arrow keys step frame by frame. <kbd>⌘S</kbd> saves. <kbd>⌘Z</kbd> undoes the last editing action.</p>
         <p><strong>Tip:</strong> Theme follows your system; use the ☀/🌙 button to switch. Click the "VTT Editor" title anytime to show this message again.</p>
@@ -977,10 +978,10 @@
 <div id="consent-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="consent-modal-title">
   <div class="tx-modal-box">
     <div class="tx-modal-body">
-      <h2 class="tx-modal-title" id="consent-modal-title">Transcribe with Claude</h2>
-      <p class="tx-modal-desc">Audio from your video will be sent to Anthropic's Claude API for transcription. No data is stored by this service.</p>
+      <h2 class="tx-modal-title" id="consent-modal-title">Transcribe with AI</h2>
+      <p class="tx-modal-desc">Audio from your video will be sent to an AI API for transcription. No data is stored by this service.</p>
       <div class="consent-notice">
-        🔒 Your audio is transmitted securely via HTTPS and processed only for this transcription request. By continuing, you consent to sending this audio to Anthropic.
+        🔒 Your audio is transmitted securely via HTTPS and processed only for this transcription request. By continuing, you consent to sending this audio to the AI provider.
       </div>
       <div class="tx-lang-row">
         <label for="tx-lang-select">Language:</label>
@@ -1005,10 +1006,6 @@
           <option value="Arabic">Arabic</option>
         </select>
       </div>
-      <label class="consent-dont-show">
-        <input type="checkbox" id="consent-dont-show">
-        Don't show this message again
-      </label>
       <div class="tx-modal-actions">
         <button type="button" id="consent-proceed" class="primary">Transcribe</button>
         <button type="button" id="consent-cancel">Cancel</button>
@@ -1099,7 +1096,7 @@
     <div id="left-hdr">
       <span class="lbl">Subtitles</span>
       <span id="cue-count"></span>
-      <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with Claude">
+      <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with AI">
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
         Transcribe
       </button>
@@ -1131,7 +1128,7 @@
         <div class="transcribe-cta" id="transcribe-cta">
           <button type="button" class="btn-transcribe-lg" id="btn-transcribe-lg">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
-            Transcribe with Claude
+            Transcribe with AI
           </button>
           <span class="transcribe-cta-hint">Generate subtitles automatically from your video</span>
         </div>
@@ -1630,8 +1627,8 @@ async function openVideoFilePicker() {
   } catch (e) { if (e.name !== 'AbortError') console.error(e); }
 }
 
-document.getElementById('cue-list').addEventListener('click', () => {
-  if (cues.length === 0) openVTTFilePicker();
+document.getElementById('cue-list').addEventListener('click', (e) => {
+  if (cues.length === 0 && !e.target.closest('button')) openVTTFilePicker();
 });
 
 document.getElementById('tl-area').addEventListener('click', (e) => {
@@ -2004,7 +2001,7 @@ function renderCueList() {
       <div class="transcribe-cta${hasVideo ? ' visible' : ''}" id="transcribe-cta">
         <button type="button" class="btn-transcribe-lg" id="btn-transcribe-lg"${hasVideo ? '' : ' disabled'}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
-          Transcribe with Claude
+          Transcribe with AI
         </button>
         <span class="transcribe-cta-hint">Generate subtitles automatically from your video</span>
       </div>
@@ -2890,8 +2887,6 @@ drawTimeline();
 // ═══════════════════════════════════════════════════════
 //  CLAUDE TRANSCRIPTION
 // ═══════════════════════════════════════════════════════
-const TX_CONSENT_KEY = 'vtteditor_tx_consent_v1';
-
 let txPendingCues = null;
 let txPendingUsage = null;
 let txVideoFileRef = null; // the video File object captured at load time
@@ -2924,12 +2919,7 @@ function updateTranscribeUI() {
 
 function txShowConsentOrProceed() {
   if (!videoFileName) return;
-  const skip = localStorage.getItem(TX_CONSENT_KEY) === '1';
-  if (skip) {
-    txStartTranscription();
-  } else {
-    txOpenConsentModal();
-  }
+  txOpenConsentModal();
 }
 
 function txOpenConsentModal() {
@@ -3016,7 +3006,14 @@ async function txStartTranscription() {
 
   try {
     const arrayBuf = await _capturedVideoFile.arrayBuffer();
-    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuf)));
+    const bytes = new Uint8Array(arrayBuf);
+    // Chunked base64 to avoid "Maximum call stack size exceeded" on large files
+    let binary = '';
+    const CHUNK = 8192;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    const base64 = btoa(binary);
     const mimeType = _capturedVideoFile.type || 'video/mp4';
 
     const resp = await fetch('/api/transcribe', {
@@ -3073,9 +3070,6 @@ function txApproveImport() {
 (function initTranscribeUI() {
   // Consent
   document.getElementById('consent-proceed').addEventListener('click', () => {
-    if (document.getElementById('consent-dont-show').checked) {
-      localStorage.setItem(TX_CONSENT_KEY, '1');
-    }
     txStartTranscription();
   });
   document.getElementById('consent-cancel').addEventListener('click', txCloseConsentModal);
