@@ -1,11 +1,12 @@
 # VTT Editor
 
-A lightweight, browser-based editor for WebVTT subtitle files. Edit cues in sync with video and a timeline.
+A lightweight, browser-based editor for WebVTT subtitle files. Edit cues in sync with video and a timeline. Includes AI-powered automatic transcription via a secure backend.
 
 ## Features
 
 - **Load and edit WebVTT** – Open a VTT file and edit cue text, start and end times
 - **Video preview** – Open a video file; playback stays in sync with the subtitle list
+- **AI transcription** – Load a video and click **Transcribe with AI** to automatically generate timestamped subtitle cues. A preview modal shows the result before importing; approve to replace existing cues, or cancel to keep them unchanged. Token usage (input/output/total) is shown after a successful run. Language defaults to auto-detect with optional manual override.
 - **Timeline** – Waveform, cue blocks, zoom (1×–100×), horizontal scroll; resizable timeline height; cue text wraps to multiple lines when the bar is tall
 - **Cue list** – Click a cue to seek; click start/end time (or the current time next to play) to set via prompt; duplicate or delete cues; list scrolls so the next cue stays visible below the active one
 - **Undo** – Undo button in toolbar and **⌘Z** / **Ctrl+Z** shortcut; restores previous cue state for text edits, time changes, add/delete/duplicate/merge and timeline drags; history is capped at 50 steps and cleared on new file load
@@ -17,12 +18,24 @@ A lightweight, browser-based editor for WebVTT subtitle files. Edit cues in sync
 
 ## Getting started
 
-Open `index.html` in your browser. No build step or server required. Use a desktop browser; the editor is not intended for mobile.
+Open `index.html` via a web server (required for AI transcription). Use a desktop browser; the editor is not intended for mobile.
 
-1. Open a **video** file and a **VTT** file (order doesn’t matter).
-2. Click a cue in the side panel to jump to that time; edit text and times as needed.
-3. Use the timeline to scroll and zoom, or drag cue block edges to adjust times.
-4. Save when done (**Lagre** or **⌘S**).
+1. Open a **video** file (toolbar or drag-and-drop).
+2. Either open an existing **VTT** file, or click **Transcribe with AI** in the side panel to generate subtitles automatically.
+3. Review the transcription preview and click **Approve & Import** to use the generated cues.
+4. Click a cue in the side panel to jump to that time; edit text and times as needed.
+5. Use the timeline to scroll and zoom, or drag cue block edges to adjust times.
+6. Save when done (**Save** or **⌘S**).
+
+## AI transcription setup
+
+Transcription routes through a serverless backend (`/api/transcribe`) to keep the API key off the client. The backend uses **OpenAI Whisper** (`whisper-1`) which is purpose-built for audio transcription and returns accurate word-level timestamps.
+
+1. Deploy to **Vercel** (or any platform that runs Node.js serverless functions).
+2. Add the environment variable `OPENAI_API_KEY` in your deployment settings.
+3. The frontend extracts audio from the video in-browser (16 kHz mono WAV via Web Audio API), uploads it to the backend, which forwards it to Whisper and returns validated timestamped cue segments.
+
+> **Privacy:** When you click Transcribe, audio extracted from your video is sent to OpenAI's Whisper API. A consent notice is shown before each transcription.
 
 ## Keyboard shortcuts
 
@@ -48,4 +61,4 @@ Opening a VTT file (via the file picker or drag-and-drop) does **not** immediate
 
 ## Development
 
-Single static HTML file: HTML, CSS, and JavaScript in `index.html`. No dependencies.
+Single static HTML file: HTML, CSS, and JavaScript in `index.html`. Backend: `api/transcribe.js` (Vercel serverless, requires `@anthropic-ai/sdk`).

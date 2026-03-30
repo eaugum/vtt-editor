@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/transcribe.js": {
+      "maxDuration": 120,
+      "memory": 1024
+    }
+  }
+}
