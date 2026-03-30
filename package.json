@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "WebVTT subtitle editor with AI transcription via Whisper",
   "private": true,
+  "type": "module",
   "dependencies": {
     "openai": "^4.97.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": "20.x"
   }
 }
