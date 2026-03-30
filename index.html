@@ -706,6 +706,248 @@
     body.mobile-app #file-info-tooltip,
     body.mobile-app #main,
     body.mobile-app #tl-area { display: none !important; }
+
+    /* ── Transcribe button (header, when cues present) ──── */
+    #btn-transcribe-sm {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text3);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 3px;
+      transition: background 0.1s, color 0.1s, border-color 0.1s;
+    }
+    #btn-transcribe-sm:hover { background: var(--bg3); color: var(--accent-h); border-color: var(--accent); }
+    #btn-transcribe-sm.visible { display: inline-flex; }
+
+    /* ── Transcribe empty-state CTA ─────────────────────── */
+    .transcribe-cta {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 0 0;
+    }
+    .transcribe-cta.visible { display: flex; }
+    .btn-transcribe-lg {
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 7px 18px;
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-transcribe-lg:hover:not(:disabled) { background: var(--accent-h); border-color: var(--accent-h); }
+    .btn-transcribe-lg:disabled { opacity: 0.35; cursor: default; }
+    .transcribe-cta-hint {
+      font-size: 11px;
+      color: var(--text3);
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* ── Generic modal base ─────────────────────────────── */
+    .tx-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1100;
+      padding: 20px;
+    }
+    .tx-modal-overlay.hidden { display: none; }
+    .tx-modal-box {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 460px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      position: relative;
+    }
+    .tx-modal-body { padding: 24px; }
+    .tx-modal-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--accent-h);
+      margin: 0 0 10px;
+    }
+    .tx-modal-desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text2);
+      margin: 0 0 16px;
+    }
+    .tx-modal-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    .tx-modal-actions button { font-size: 13px; padding: 6px 16px; }
+    .tx-modal-close-btn {
+      position: absolute;
+      top: 12px; right: 12px;
+      width: 28px; height: 28px;
+      border: none;
+      background: var(--bg3);
+      color: var(--text2);
+      border-radius: 6px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0;
+      transition: background 0.1s;
+    }
+    .tx-modal-close-btn:hover { background: var(--modal-close-hover); color: var(--text); }
+
+    /* ── Consent modal specifics ────────────────────────── */
+    #consent-modal .consent-notice {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--text2);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .consent-dont-show {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text3);
+      cursor: pointer;
+      user-select: none;
+    }
+    .consent-dont-show input[type="checkbox"] { cursor: pointer; accent-color: var(--accent); }
+
+    /* Language selector */
+    .tx-lang-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tx-lang-row label { font-size: 12.5px; color: var(--text2); white-space: nowrap; }
+    .tx-lang-select {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 4px 8px;
+      outline: none;
+      cursor: pointer;
+      flex: 1;
+      max-width: 200px;
+      font-family: inherit;
+    }
+    .tx-lang-select:focus { border-color: var(--accent); }
+
+    /* ── Progress modal ─────────────────────────────────── */
+    #progress-modal .tx-spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: tx-spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes tx-spin { to { transform: rotate(360deg); } }
+    #progress-modal .tx-progress-text {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text2);
+      line-height: 1.55;
+    }
+    #progress-modal .tx-progress-sub {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text3);
+      margin-top: 6px;
+    }
+
+    /* ── Preview modal ──────────────────────────────────── */
+    #preview-modal .tx-modal-box { max-width: 520px; }
+    .preview-cue-list {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 6px;
+      margin-bottom: 12px;
+    }
+    .preview-cue-list::-webkit-scrollbar { width: 4px; }
+    .preview-cue-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .preview-cue-item {
+      padding: 5px 8px;
+      border-radius: 5px;
+      margin-bottom: 3px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .preview-cue-item:last-child { margin-bottom: 0; }
+    .preview-cue-item:hover { background: var(--card-hover-bg); }
+    .preview-cue-ts {
+      font-family: 'SF Mono', 'Consolas', monospace;
+      font-size: 10.5px;
+      color: var(--text3);
+      margin-bottom: 2px;
+    }
+    .preview-cue-text { color: var(--text); }
+    .preview-empty {
+      text-align: center;
+      padding: 18px;
+      font-size: 12.5px;
+      color: var(--text3);
+    }
+    .preview-meta {
+      font-size: 11.5px;
+      color: var(--text3);
+      margin-bottom: 4px;
+    }
+    .token-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: var(--text2);
+      font-family: 'SF Mono', 'Consolas', monospace;
+    }
+    .token-badge-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+    /* ── Error modal ────────────────────────────────────── */
+    #error-modal .tx-error-msg {
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--red);
+      line-height: 1.5;
+      word-break: break-word;
+    }
   </style>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -726,6 +968,92 @@
       <div class="welcome-mobile" style="display: none;">
         <h2>VTT Editor</h2>
         <p>This editor is designed for desktop. Please open this page on a computer to edit subtitles.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Consent modal ─────────────────────────── -->
+<div id="consent-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="consent-modal-title">
+  <div class="tx-modal-box">
+    <div class="tx-modal-body">
+      <h2 class="tx-modal-title" id="consent-modal-title">Transcribe with Claude</h2>
+      <p class="tx-modal-desc">Audio from your video will be sent to Anthropic's Claude API for transcription. No data is stored by this service.</p>
+      <div class="consent-notice">
+        🔒 Your audio is transmitted securely via HTTPS and processed only for this transcription request. By continuing, you consent to sending this audio to Anthropic.
+      </div>
+      <div class="tx-lang-row">
+        <label for="tx-lang-select">Language:</label>
+        <select id="tx-lang-select" class="tx-lang-select">
+          <option value="auto">Auto-detect</option>
+          <option value="English">English</option>
+          <option value="Norwegian">Norwegian</option>
+          <option value="Swedish">Swedish</option>
+          <option value="Danish">Danish</option>
+          <option value="Finnish">Finnish</option>
+          <option value="German">German</option>
+          <option value="French">French</option>
+          <option value="Spanish">Spanish</option>
+          <option value="Portuguese">Portuguese</option>
+          <option value="Italian">Italian</option>
+          <option value="Dutch">Dutch</option>
+          <option value="Polish">Polish</option>
+          <option value="Russian">Russian</option>
+          <option value="Japanese">Japanese</option>
+          <option value="Korean">Korean</option>
+          <option value="Chinese">Chinese</option>
+          <option value="Arabic">Arabic</option>
+        </select>
+      </div>
+      <label class="consent-dont-show">
+        <input type="checkbox" id="consent-dont-show">
+        Don't show this message again
+      </label>
+      <div class="tx-modal-actions">
+        <button type="button" id="consent-proceed" class="primary">Transcribe</button>
+        <button type="button" id="consent-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Progress modal ─────────────────────── -->
+<div id="progress-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
+  <div class="tx-modal-box">
+    <div class="tx-modal-body" style="text-align:center; padding: 32px 24px;">
+      <div class="tx-spinner"></div>
+      <p class="tx-progress-text" id="progress-modal-title">Transcribing audio with Claude…</p>
+      <p class="tx-progress-sub">This may take a minute for long videos.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── Preview modal ──────────────────────── -->
+<div id="preview-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+  <div class="tx-modal-box">
+    <div class="tx-modal-body">
+      <h2 class="tx-modal-title" id="preview-modal-title">Transcription Preview</h2>
+      <p class="tx-modal-desc" id="preview-modal-meta"></p>
+      <div class="preview-cue-list" id="preview-cue-list"></div>
+      <div id="preview-token-row" class="token-badge-row"></div>
+      <div class="tx-modal-actions">
+        <button type="button" id="preview-approve" class="primary">Approve &amp; Import</button>
+        <button type="button" id="preview-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Error modal ────────────────────────── -->
+<div id="error-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="error-modal-title">
+  <div class="tx-modal-box">
+    <button type="button" class="tx-modal-close-btn" id="error-modal-close" aria-label="Close">×</button>
+    <div class="tx-modal-body">
+      <h2 class="tx-modal-title" id="error-modal-title">Transcription Failed</h2>
+      <div class="tx-error-msg" id="error-modal-msg"></div>
+      <div class="tx-modal-actions">
+        <button type="button" id="error-retry" class="primary">Try Again</button>
+        <button type="button" id="error-cancel">Close</button>
       </div>
     </div>
   </div>
@@ -771,6 +1099,10 @@
     <div id="left-hdr">
       <span class="lbl">Subtitles</span>
       <span id="cue-count"></span>
+      <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with Claude">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
+        Transcribe
+      </button>
       <button type="button" id="btn-add-cue" class="add-cue-btn" title="Add new cue in first available gap">
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Cue
@@ -789,13 +1121,20 @@
       <div id="search-msg"></div>
     </div>
     <div id="cue-list">
-      <div class="placeholder">
+      <div class="placeholder" id="cue-placeholder">
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".3">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
           <polyline points="14 2 14 8 20 8"/>
           <line x1="16" y1="13" x2="8" y2="13"/>
         </svg>
-        Open a VTT file
+        <span id="cue-placeholder-text">Open a VTT file</span>
+        <div class="transcribe-cta" id="transcribe-cta">
+          <button type="button" class="btn-transcribe-lg" id="btn-transcribe-lg">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
+            Transcribe with Claude
+          </button>
+          <span class="transcribe-cta-hint">Generate subtitles automatically from your video</span>
+        </div>
       </div>
     </div>
   </div>
@@ -1194,6 +1533,7 @@ function serializeVTT(cues) {
 async function loadVideoFile(file) {
   videoWidth = null;
   videoHeight = null;
+  _capturedVideoFile = file;
   clearUndoStack();
   vid.src = URL.createObjectURL(file);
   vid.load();
@@ -1213,6 +1553,7 @@ async function loadVideoFile(file) {
     updateTimeDisp();
     updateSubtitleSize();
     refreshAddCueButtonState();
+    updateTranscribeUI();
     drawTimeline();
   }, { once: true });
   videoFileName = file.name;
@@ -1224,6 +1565,7 @@ async function loadVideoFile(file) {
   drawTimeline();
   loadWaveform(file);
   refreshAddCueButtonState();
+  updateTranscribeUI();
 }
 
 async function loadVTTFile(file, handle = null, fromPicker = false) {
@@ -1251,6 +1593,7 @@ async function loadVTTFile(file, handle = null, fromPicker = false) {
   vttFileName = file.name;
   vttFileSize = file.size;
   updateStatusDisplay();
+  updateTranscribeUI();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -1652,10 +1995,24 @@ function autoResizeTa(ta) {
 function renderCueList() {
   const container = document.getElementById('cue-list');
   if (!cues.length) {
-    container.innerHTML = `<div class="placeholder">
+    const hasVideo = !!videoFileName && duration > 0;
+    container.innerHTML = `<div class="placeholder" id="cue-placeholder">
       <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".3">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      </svg>No cues</div>`;
+      </svg>
+      <span id="cue-placeholder-text">${hasVideo ? '' : 'Open a VTT file'}</span>
+      <div class="transcribe-cta${hasVideo ? ' visible' : ''}" id="transcribe-cta">
+        <button type="button" class="btn-transcribe-lg" id="btn-transcribe-lg"${hasVideo ? '' : ' disabled'}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
+          Transcribe with Claude
+        </button>
+        <span class="transcribe-cta-hint">Generate subtitles automatically from your video</span>
+      </div>
+    </div>`;
+    // Re-attach click handler to large button
+    const lgBtn = document.getElementById('btn-transcribe-lg');
+    if (lgBtn) lgBtn.addEventListener('click', txShowConsentOrProceed);
+    updateTranscribeUI();
     return;
   }
   container.innerHTML = '';
@@ -1787,6 +2144,8 @@ function renderCueList() {
     card.append(num, ts, snippet, ta, actions);
     container.appendChild(card);
   });
+  // Update transcribe button visibility after rendering cue list
+  if (typeof updateTranscribeUI === 'function') updateTranscribeUI();
 }
 
 function addCue() {
@@ -2527,6 +2886,231 @@ window.addEventListener('resize', drawTimeline);
 refreshSaveButtonState();
 refreshAddCueButtonState();
 drawTimeline();
+
+// ═══════════════════════════════════════════════════════
+//  CLAUDE TRANSCRIPTION
+// ═══════════════════════════════════════════════════════
+const TX_CONSENT_KEY = 'vtteditor_tx_consent_v1';
+
+let txPendingCues = null;
+let txPendingUsage = null;
+let txVideoFileRef = null; // the video File object captured at load time
+
+// Store the video file reference when a video is loaded
+(function patchLoadVideoFile() {
+  const _orig = loadVideoFile;
+  window._origLoadVideoFile = _orig;
+})();
+
+// We capture the file in drag-and-drop and picker events by hooking after-load.
+// The actual capture happens in updateTranscribeUI via a separate ref.
+let _capturedVideoFile = null;
+
+function updateTranscribeUI() {
+  const hasVideo = !!videoFileName && duration > 0;
+  const hasCues  = cues.length > 0;
+
+  // Large CTA in empty state — only when video loaded + no cues
+  const ctaEl  = document.getElementById('transcribe-cta');
+  const lgBtn  = document.getElementById('btn-transcribe-lg');
+  const smBtn  = document.getElementById('btn-transcribe-sm');
+  const phText = document.getElementById('cue-placeholder-text');
+
+  if (ctaEl)  ctaEl.classList.toggle('visible', hasVideo && !hasCues);
+  if (lgBtn)  lgBtn.disabled = !hasVideo;
+  if (smBtn)  smBtn.classList.toggle('visible', hasCues && hasVideo);
+  if (phText) phText.textContent = hasVideo ? '' : 'Open a VTT file';
+}
+
+function txShowConsentOrProceed() {
+  if (!videoFileName) return;
+  const skip = localStorage.getItem(TX_CONSENT_KEY) === '1';
+  if (skip) {
+    txStartTranscription();
+  } else {
+    txOpenConsentModal();
+  }
+}
+
+function txOpenConsentModal() {
+  document.getElementById('consent-modal').classList.remove('hidden');
+}
+function txCloseConsentModal() {
+  document.getElementById('consent-modal').classList.add('hidden');
+}
+
+function txOpenProgressModal() {
+  document.getElementById('progress-modal').classList.remove('hidden');
+}
+function txCloseProgressModal() {
+  document.getElementById('progress-modal').classList.add('hidden');
+}
+
+function txOpenPreviewModal(previewCues, usage) {
+  const listEl = document.getElementById('preview-cue-list');
+  const metaEl = document.getElementById('preview-modal-meta');
+  const tokenRow = document.getElementById('preview-token-row');
+
+  metaEl.textContent = `${previewCues.length} cue${previewCues.length === 1 ? '' : 's'} generated`;
+
+  if (previewCues.length === 0) {
+    listEl.innerHTML = '<div class="preview-empty">No speech detected in the audio.</div>';
+  } else {
+    listEl.innerHTML = '';
+    previewCues.forEach(c => {
+      const item = document.createElement('div');
+      item.className = 'preview-cue-item';
+      const ts = document.createElement('div');
+      ts.className = 'preview-cue-ts';
+      ts.textContent = `${fmtTs(c.start)} → ${fmtTs(c.end)}`;
+      const txt = document.createElement('div');
+      txt.className = 'preview-cue-text';
+      txt.textContent = c.text;
+      item.append(ts, txt);
+      listEl.appendChild(item);
+    });
+  }
+
+  tokenRow.innerHTML = '';
+  if (usage) {
+    const makeBadge = (label, val) => {
+      if (val == null) return;
+      const b = document.createElement('span');
+      b.className = 'token-badge';
+      b.textContent = `${label}: ${val.toLocaleString()}`;
+      tokenRow.appendChild(b);
+    };
+    makeBadge('In', usage.inputTokens);
+    makeBadge('Out', usage.outputTokens);
+    makeBadge('Total', usage.totalTokens);
+  }
+
+  document.getElementById('preview-modal').classList.remove('hidden');
+}
+function txClosePreviewModal() {
+  document.getElementById('preview-modal').classList.add('hidden');
+  txPendingCues  = null;
+  txPendingUsage = null;
+}
+
+function txOpenErrorModal(msg) {
+  document.getElementById('error-modal-msg').textContent = msg || 'Unknown error';
+  document.getElementById('error-modal').classList.remove('hidden');
+}
+function txCloseErrorModal() {
+  document.getElementById('error-modal').classList.add('hidden');
+}
+
+async function txStartTranscription() {
+  txCloseConsentModal();
+  txOpenProgressModal();
+
+  if (!_capturedVideoFile) {
+    txCloseProgressModal();
+    txOpenErrorModal('Video file is not available. Please reload the video and try again.');
+    return;
+  }
+
+  const langSel = document.getElementById('tx-lang-select');
+  const language = langSel ? langSel.value : 'auto';
+
+  try {
+    const arrayBuf = await _capturedVideoFile.arrayBuffer();
+    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuf)));
+    const mimeType = _capturedVideoFile.type || 'video/mp4';
+
+    const resp = await fetch('/api/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: base64, mimeType, language }),
+    });
+
+    txCloseProgressModal();
+
+    if (!resp.ok) {
+      let errMsg = `Server error ${resp.status}`;
+      try { const j = await resp.json(); errMsg = j.error || errMsg; } catch {}
+      txOpenErrorModal(errMsg);
+      return;
+    }
+
+    const data = await resp.json();
+    txPendingCues  = data.cues || [];
+    txPendingUsage = data.usage || null;
+    txOpenPreviewModal(txPendingCues, txPendingUsage);
+
+  } catch (err) {
+    txCloseProgressModal();
+    txOpenErrorModal(err.message || 'Network error — could not reach the transcription service.');
+  }
+}
+
+function txApproveImport() {
+  if (!txPendingCues) return;
+  pushUndo(snapshotCues());
+  cues = txPendingCues.map((c, i) => ({ id: Date.now() + i, start: c.start, end: c.end, text: c.text }));
+  activeCueIdx    = -1;
+  qualityPanelIdx = -1;
+  searchQuery     = '';
+  searchMatchSet  = new Set();
+  const searchInput = document.getElementById('search-input');
+  const searchClear = document.getElementById('search-clear');
+  const searchMsg   = document.getElementById('search-msg');
+  if (searchInput) searchInput.value = '';
+  if (searchClear) searchClear.classList.remove('visible');
+  if (searchMsg)   searchMsg.textContent = '';
+  renderCueList();
+  drawTimeline();
+  updateQualityPanel(-1);
+  document.getElementById('cue-count').textContent = `${cues.length} cues`;
+  refreshSaveButtonState();
+  updateTranscribeUI();
+  scheduleSave();
+  txClosePreviewModal();
+}
+
+// ── Wire up all modal buttons ─────────────────────────
+(function initTranscribeUI() {
+  // Consent
+  document.getElementById('consent-proceed').addEventListener('click', () => {
+    if (document.getElementById('consent-dont-show').checked) {
+      localStorage.setItem(TX_CONSENT_KEY, '1');
+    }
+    txStartTranscription();
+  });
+  document.getElementById('consent-cancel').addEventListener('click', txCloseConsentModal);
+
+  // Preview
+  document.getElementById('preview-approve').addEventListener('click', txApproveImport);
+  document.getElementById('preview-cancel').addEventListener('click', txClosePreviewModal);
+
+  // Error
+  document.getElementById('error-retry').addEventListener('click', () => {
+    txCloseErrorModal();
+    txShowConsentOrProceed();
+  });
+  document.getElementById('error-cancel').addEventListener('click', txCloseErrorModal);
+  document.getElementById('error-modal-close').addEventListener('click', txCloseErrorModal);
+
+  // Close modals on backdrop click
+  ['consent-modal', 'error-modal'].forEach(id => {
+    document.getElementById(id).addEventListener('click', function(e) {
+      if (e.target === this) {
+        if (id === 'consent-modal') txCloseConsentModal();
+        if (id === 'error-modal')   txCloseErrorModal();
+      }
+    });
+  });
+
+  // Transcribe buttons
+  const btnLg = document.getElementById('btn-transcribe-lg');
+  const btnSm = document.getElementById('btn-transcribe-sm');
+  if (btnLg) btnLg.addEventListener('click', txShowConsentOrProceed);
+  if (btnSm) btnSm.addEventListener('click', txShowConsentOrProceed);
+
+  // Initial UI state
+  updateTranscribeUI();
+})();
 </script>
 </body>
 </html>

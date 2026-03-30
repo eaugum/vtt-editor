@@ -1,0 +1,12 @@
+{
+  "name": "vtt-editor",
+  "version": "1.0.0",
+  "description": "WebVTT subtitle editor with Claude transcription",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
