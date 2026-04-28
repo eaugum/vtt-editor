@@ -205,42 +205,43 @@ export function drawTimeline() {
   // ── Multi-lane cue blocks ──
   const visibleTracks = tracks.filter(tr => tr.visible);
   const laneCount = Math.max(1, visibleTracks.length);
-  const laneH = L.TH / laneCount;
+  const LABEL_H = laneCount > 1 ? 11 : 0; // small label row above each lane when multi-track
+  const totalLabelH = LABEL_H * laneCount;
+  const MAX_CUE_H = 36; // cap cue block height
+  const rawLaneH = (L.TH - totalLabelH) / laneCount;
+  const cueH = Math.min(rawLaneH, MAX_CUE_H);
 
   for (let li = 0; li < visibleTracks.length; li++) {
     const tr = visibleTracks[li];
     const globalIdx = tracks.indexOf(tr);
     const isActive = globalIdx === activeTrackIdx;
-    const laneY = L.TY + li * laneH;
+    const slotY = L.TY + li * (cueH + LABEL_H);
+    const labelY = slotY;
+    const laneY = slotY + LABEL_H;
 
     // Lane separator line
     if (li > 0) {
       ctx.strokeStyle = P.ruler;
       ctx.lineWidth = 0.5;
       ctx.beginPath();
-      ctx.moveTo(PAD, laneY);
-      ctx.lineTo(W - PAD, laneY);
+      ctx.moveTo(PAD, slotY);
+      ctx.lineTo(W - PAD, slotY);
       ctx.stroke();
     }
 
-    // Lane label: color dot + abbreviated track name
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(PAD, laneY, W - PAD * 2, laneH);
-    ctx.clip();
-    const dotR = Math.min(4, laneH / 4);
-    const labelY = laneY + laneH / 2;
-    ctx.fillStyle = tr.color;
-    ctx.beginPath();
-    ctx.arc(PAD + 8, labelY, dotR, 0, Math.PI * 2);
-    ctx.fill();
-    if (laneH > 12) {
-      ctx.fillStyle = P.rulerText;
+    // Lane label above the cue blocks (only in multi-track)
+    if (LABEL_H > 0) {
+      ctx.fillStyle = tr.color;
+      ctx.beginPath();
+      ctx.arc(PAD + 6, labelY + LABEL_H / 2 + 1, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isActive ? P.cueText : P.rulerText;
+      ctx.globalAlpha = isActive ? 0.8 : 0.5;
       ctx.font = '8px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(tr.label.slice(0, 6), PAD + 8 + dotR + 3, labelY + 3);
+      ctx.fillText(tr.label.slice(0, 20), PAD + 13, labelY + LABEL_H - 2);
+      ctx.globalAlpha = 1;
     }
-    ctx.restore();
 
     // Draw cue blocks for this lane
     if (!isActive) {
@@ -262,64 +263,38 @@ export function drawTimeline() {
         ctx.fillStyle = dragging ? P.cueBlockDrag : active ? P.cueBlockActive : searchHit ? P.cueBlockSearch : P.cueBlock;
         ctx.strokeStyle = dragging ? P.cueStrokeDrag : active ? P.cueStrokeActive : searchHit ? P.cueStrokeSearch : P.cueStroke;
       } else {
-        ctx.fillStyle = hexToRgba(tr.color, 0.5);
+        ctx.fillStyle = hexToRgba(tr.color, 0.35);
         ctx.strokeStyle = tr.color;
       }
       ctx.lineWidth = 1.5;
-      rrect(x1, laneY, bw, laneH, Math.max(1, 5 * L.scale));
+      rrect(x1, laneY, bw, cueH, Math.min(3, cueH / 4));
       ctx.fill();
       ctx.stroke();
 
-      // Text inside cue blocks (only if enough room)
-      if (bw > 40 && laneH > 18) {
+      // Text inside cue blocks
+      if (bw > 40 && cueH > 16) {
         ctx.save();
-        const padX = 12;
+        const padX = 8;
         const clipW = Math.max(0, bw - padX * 2);
-        ctx.beginPath(); ctx.rect(x1 + padX, laneY + 1, clipW, laneH - 2); ctx.clip();
-        ctx.fillStyle = isActive && (active || dragging) ? P.cueTextActive : isActive ? P.cueText : '#ffffff';
+        ctx.beginPath(); ctx.rect(x1 + padX, laneY + 1, clipW, cueH - 2); ctx.clip();
+        // Use dark text for non-active reference tracks (better contrast on colored bg)
+        const useLight = isActive && (active || dragging);
+        ctx.fillStyle = useLight ? P.cueTextActive : isActive ? P.cueText : '#1a1d27';
         ctx.font = '11px -apple-system, sans-serif';
         ctx.textAlign = 'left';
         const rawText = c.text.replace(/\n/g, ' ').trim();
         const textX = x1 + padX + 2;
         const textMaxW = Math.max(0, clipW - 2);
-        const lineH = 13;
-        const topPadY = Math.max(6, Math.round(6 * L.scale));
-        const timeReserved = Math.max(14, Math.round(14 * L.scale));
-        const availH = Math.max(0, (laneH - 2) - topPadY - timeReserved);
-        const maxLines = availH >= 2 * lineH ? Math.floor(availH / lineH) : 1;
-        let y = laneY + topPadY + 10;
-        let rest = rawText;
-        for (let ln = 0; ln < maxLines && rest; ln++) {
-          let line;
-          [line, rest] = wrapLine(ctx, rest, textMaxW);
-          if (!line) break;
-          if (ln === maxLines - 1 && rest) {
-            while (line.length > 1 && ctx.measureText(line + '\u2026').width > textMaxW) line = line.slice(0, -1);
-            line = line + '\u2026';
-            rest = '';
-          }
-          ctx.fillText(line, textX, y);
-          y += lineH;
-        }
-        ctx.fillStyle = isActive && (active || dragging) ? P.cueTimeActive : isActive ? P.cueTime : '#ffffff';
-        ctx.font = '10px monospace';
-        const tsY = laneY + laneH - 5 * L.scale;
-        if (bw > 100) {
-          ctx.textAlign = 'left';
-          ctx.fillText(fmtShort(c.start), x1 + padX + 1, tsY);
-          ctx.textAlign = 'right';
-          ctx.fillText(fmtShort(c.end), x2 - padX - 1, tsY);
-        } else {
-          ctx.textAlign = 'left';
-          ctx.fillText(fmtShort(c.start), x1 + padX + 1, tsY);
-        }
+        // Single line of text, vertically centered
+        const textY = laneY + Math.min(cueH / 2 + 4, cueH - 4);
+        ctx.fillText(rawText, textX, textY, textMaxW);
         ctx.restore();
       }
 
       // Grip handles (active track only)
       if (isActive && bw > 16) {
         ctx.fillStyle = P.cueGrip;
-        const midY = laneY + laneH / 2, gH = 14 * L.scale;
+        const midY = laneY + cueH / 2, gH = Math.min(14, cueH - 4);
         ctx.fillRect(x1 + 4, midY - gH / 2, 2, gH);
         ctx.fillRect(x1 + 7, midY - gH / 2, 2, gH);
         ctx.fillRect(x2 - 6, midY - gH / 2, 2, gH);
@@ -359,11 +334,15 @@ export function hitTest(x, y) {
   if (y >= L.TY && y <= L.TY + L.TH) {
     const visibleTracks = tracks.filter(tr => tr.visible);
     const laneCount = Math.max(1, visibleTracks.length);
-    const laneH = L.TH / laneCount;
+    const LABEL_H = laneCount > 1 ? 11 : 0;
+    const MAX_CUE_H = 36;
+    const rawLaneH = (L.TH - LABEL_H * laneCount) / laneCount;
+    const cueH = Math.min(rawLaneH, MAX_CUE_H);
 
     for (let li = 0; li < visibleTracks.length; li++) {
-      const laneY = L.TY + li * laneH;
-      if (y < laneY || y > laneY + laneH) continue;
+      const slotY = L.TY + li * (cueH + LABEL_H);
+      const laneY = slotY + LABEL_H;
+      if (y < laneY || y > laneY + cueH) continue;
       const tr = visibleTracks[li];
       const globalIdx = tracks.indexOf(tr);
       const cues = tr.cues;
@@ -377,7 +356,6 @@ export function hitTest(x, y) {
         if (x >= x2 - edge) return { trackIdx: globalIdx, idx: i, mode: 'end' };
         return { trackIdx: globalIdx, idx: i, mode: 'move' };
       }
-      // Clicked in lane but not on a cue
       return { trackIdx: globalIdx, idx: -1, mode: null };
     }
   }
