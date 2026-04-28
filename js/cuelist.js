@@ -97,6 +97,9 @@ export function renderTabBar(renderAll, drawTimeline) {
   bar.classList.add('visible');
   bar.innerHTML = '';
 
+  const scrollArea = document.createElement('div');
+  scrollArea.id = 'tab-bar-scroll';
+
   tracks.forEach((track, idx) => {
     const tab = document.createElement('div');
     tab.className = 'track-tab' + (idx === activeTrackIdx ? ' active' : '');
@@ -167,8 +170,10 @@ export function renderTabBar(renderAll, drawTimeline) {
     });
 
     tab.append(dot, label, eyeBtn, closeBtn);
-    bar.appendChild(tab);
+    scrollArea.appendChild(tab);
   });
+
+  bar.appendChild(scrollArea);
 
   // "+" button with dropdown
   const addWrap = document.createElement('div');

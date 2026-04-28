@@ -443,15 +443,22 @@
     #tab-bar {
       display: none;
       border-bottom: 1px solid var(--border);
-      padding: 3px 6px;
-      gap: 3px;
       flex-shrink: 0;
-      flex-wrap: nowrap;
-      align-items: center;
       background: var(--bg2);
-      overflow: visible;
+      align-items: center;
     }
     #tab-bar.visible { display: flex; }
+    #tab-bar-scroll {
+      flex: 1;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      display: flex;
+      gap: 3px;
+      padding: 3px 4px;
+      align-items: center;
+    }
+    #tab-bar-scroll::-webkit-scrollbar { height: 0; }
     .track-tab {
       display: inline-flex;
       align-items: center;
@@ -516,7 +523,12 @@
     .track-eye:hover, .track-close:hover { background: var(--btn-hover-bg); color: var(--text); }
     .track-close:hover { color: var(--red); }
     .track-eye.hidden-track { text-decoration: line-through; opacity: 0.5; }
-    .track-add-wrap { position: relative; }
+    .track-add-wrap {
+      position: relative;
+      flex-shrink: 0;
+      padding: 3px 6px 3px 3px;
+      border-left: 1px solid var(--border);
+    }
     .track-add {
       background: transparent;
       border: 1px solid var(--border);
@@ -532,7 +544,7 @@
     .track-add-menu {
       position: absolute;
       top: 100%;
-      left: 0;
+      right: 0;
       margin-top: 4px;
       background: var(--bg2);
       border: 1px solid var(--border);
