@@ -112,17 +112,6 @@ export function renderTabBar(renderAll, drawTimeline) {
     label.className = 'track-label';
     label.textContent = track.label;
 
-    const eyeBtn = document.createElement('button');
-    eyeBtn.className = 'track-eye';
-    eyeBtn.textContent = track.visible ? '\u{1F441}' : '\u{1F441}\u{200D}\u{1F5E8}';
-    eyeBtn.title = track.visible ? 'Hide track' : 'Show track';
-    eyeBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      toggleTrackVisibility(idx);
-      renderAll();
-      drawTimeline();
-    });
-
     const closeBtn = document.createElement('button');
     closeBtn.className = 'track-close';
     closeBtn.textContent = '\u00d7';
@@ -169,7 +158,7 @@ export function renderTabBar(renderAll, drawTimeline) {
       });
     });
 
-    tab.append(dot, label, eyeBtn, closeBtn);
+    tab.append(dot, label, closeBtn);
     scrollArea.appendChild(tab);
   });
 
@@ -668,6 +657,37 @@ export function updateQualityPanel(idx) {
     makeQmItem('Gap prev',   fmtGap(gapPrev),              gapStatus(gapPrev)),
     makeQmItem('Gap next',   fmtGap(gapNext),              gapStatus(gapNext)),
   );
+}
+
+// ═══════════════════════════════════════════════════════
+//  LEFT HEADER (title + visibility toggle)
+// ═══════════════════════════════════════════════════════
+export function updateLeftHeader(renderAll, drawTimeline) {
+  const titleEl = document.getElementById('left-hdr-title');
+  const visBtn = document.getElementById('btn-track-visibility');
+  const track = activeTrack();
+
+  if (!track) {
+    if (titleEl) titleEl.textContent = 'Subtitles';
+    if (visBtn) visBtn.style.display = 'none';
+    return;
+  }
+
+  if (titleEl) titleEl.textContent = track.label;
+
+  if (visBtn) {
+    visBtn.style.display = 'inline-flex';
+    visBtn.title = track.visible ? 'Hide track' : 'Show track';
+    visBtn.style.opacity = track.visible ? '1' : '0.4';
+    // Replace handler
+    const newBtn = visBtn.cloneNode(true);
+    visBtn.replaceWith(newBtn);
+    newBtn.addEventListener('click', () => {
+      toggleTrackVisibility(tracks.indexOf(track));
+      renderAll();
+      drawTimeline();
+    });
+  }
 }
 
 // ═══════════════════════════════════════════════════════

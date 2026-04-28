@@ -493,7 +493,9 @@
       white-space: nowrap;
       transition: max-width 0.15s;
     }
-    .track-tab.active .track-label,
+    .track-tab.active .track-label {
+      max-width: 140px;
+    }
     .track-tab:hover .track-label {
       max-width: 120px;
     }
@@ -1326,8 +1328,11 @@
   <div id="left">
     <div id="tab-bar"></div>
     <div id="left-hdr">
-      <span class="lbl">Subtitles</span>
+      <span class="lbl" id="left-hdr-title">Subtitles</span>
       <span id="cue-count"></span>
+      <button type="button" id="btn-track-visibility" class="add-cue-btn" title="Toggle track visibility" style="display:none">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
       <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with AI">
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
         Transcribe

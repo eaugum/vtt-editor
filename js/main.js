@@ -12,7 +12,7 @@ import { updateSubtitle, updateSubtitleSize } from './overlay.js';
 import { refreshUndoButtonState, pushUndo, snapshotCues, applyUndo, undoTextTimer, setUndoTextTimer } from './undo.js';
 import { initSearch, syncSearchUI, updateSearchMsg, getSearchMatches } from './search.js';
 import { saveVTT, openVTTFilePicker, openVideoFilePicker, initDragDrop, scheduleSave, refreshSaveButtonState, setDot } from './fileio.js';
-import { renderTabBar, renderCueList, updateActiveCue, updateQualityPanel, refreshCueTs, addCue, refreshAddCueButtonState, refreshExtendButtonState, extendCueToNext } from './cuelist.js';
+import { renderTabBar, renderCueList, updateActiveCue, updateQualityPanel, refreshCueTs, addCue, refreshAddCueButtonState, refreshExtendButtonState, extendCueToNext, updateLeftHeader } from './cuelist.js';
 import { initTranscribeUI, updateTranscribeUI, txShowConsentOrProceed } from './transcribe.js';
 
 // ═══════════════════════════════════════════════════════
@@ -49,6 +49,7 @@ function renderAll() {
   updateSubtitleSize();
   updateTranscribeUI();
   updateStatusDisplay();
+  updateLeftHeader(renderAll, drawTimeline);
   updateQualityPanel(track ? track.qualityPanelIdx : -1);
 }
 
