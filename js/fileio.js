@@ -38,7 +38,7 @@ export async function loadVideoFile(file, drawTimeline, renderAll) {
     const zi = document.getElementById('tl-zoom-in');
     if (zo) zo.disabled = true;
     if (zi) zi.disabled = false;
-    drawTimeline();
+    renderAll();
   }, { once: true });
 
   setVideoFileName(file.name);
