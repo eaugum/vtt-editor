@@ -33,7 +33,7 @@ export function updateSubtitle() {
     return;
   }
 
-  // Multi-track: stack subtitles, active track at bottom
+  // Multi-track: stack subtitles in tracks[] order (same as tabs and timeline)
   container.innerHTML = '';
   const ordered = [];
 
@@ -43,9 +43,6 @@ export function updateSubtitle() {
     const c = tr.cues.find(c => t >= c.start && t < c.end);
     if (c) ordered.push({ track: tr, cue: c, isActive });
   }
-
-  // Sort: reference tracks on top, active last (bottom)
-  ordered.sort((a, b) => (a.isActive ? 1 : 0) - (b.isActive ? 1 : 0));
 
   for (const { track, cue, isActive } of ordered) {
     const el = document.createElement('div');
