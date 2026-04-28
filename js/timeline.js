@@ -205,7 +205,7 @@ export function drawTimeline() {
   // ── Multi-lane cue blocks ──
   const visibleTracks = tracks.filter(tr => tr.visible);
   const laneCount = Math.max(1, visibleTracks.length);
-  const LABEL_H = laneCount > 1 ? 11 : 0; // small label row above each lane when multi-track
+  const LABEL_H = laneCount > 1 ? 14 : 0; // label row above each lane when multi-track
   const totalLabelH = LABEL_H * laneCount;
   const MAX_CUE_H = 36; // cap cue block height
   const rawLaneH = (L.TH - totalLabelH) / laneCount;
@@ -237,9 +237,9 @@ export function drawTimeline() {
       ctx.fill();
       ctx.fillStyle = isActive ? P.cueText : P.rulerText;
       ctx.globalAlpha = isActive ? 0.8 : 0.5;
-      ctx.font = '8px sans-serif';
+      ctx.font = '10px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(tr.label.slice(0, 20), PAD + 13, labelY + LABEL_H - 2);
+      ctx.fillText(tr.label.slice(0, 30), PAD + 13, labelY + LABEL_H - 3);
       ctx.globalAlpha = 1;
     }
 
@@ -282,12 +282,16 @@ export function drawTimeline() {
         ctx.fillStyle = useLight ? P.cueTextActive : isActive ? P.cueText : '#1a1d27';
         ctx.font = '11px -apple-system, sans-serif';
         ctx.textAlign = 'left';
-        const rawText = c.text.replace(/\n/g, ' ').trim();
+        let rawText = c.text.replace(/\n/g, ' ').trim();
         const textX = x1 + padX + 2;
         const textMaxW = Math.max(0, clipW - 2);
-        // Single line of text, vertically centered
+        // Truncate with ellipsis instead of squeezing
+        if (ctx.measureText(rawText).width > textMaxW) {
+          while (rawText.length > 1 && ctx.measureText(rawText + '\u2026').width > textMaxW) rawText = rawText.slice(0, -1);
+          rawText = rawText + '\u2026';
+        }
         const textY = laneY + Math.min(cueH / 2 + 4, cueH - 4);
-        ctx.fillText(rawText, textX, textY, textMaxW);
+        ctx.fillText(rawText, textX, textY);
         ctx.restore();
       }
 
@@ -334,7 +338,7 @@ export function hitTest(x, y) {
   if (y >= L.TY && y <= L.TY + L.TH) {
     const visibleTracks = tracks.filter(tr => tr.visible);
     const laneCount = Math.max(1, visibleTracks.length);
-    const LABEL_H = laneCount > 1 ? 11 : 0;
+    const LABEL_H = laneCount > 1 ? 14 : 0;
     const MAX_CUE_H = 36;
     const rawLaneH = (L.TH - LABEL_H * laneCount) / laneCount;
     const cueH = Math.min(rawLaneH, MAX_CUE_H);
