@@ -217,11 +217,13 @@ export function initDragDrop(drawTimeline, renderAll) {
   });
 
   document.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
   });
 
   document.addEventListener('drop', async e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     dragEnterCount = 0;
     document.getElementById('drop-overlay').classList.remove('active');
