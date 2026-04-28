@@ -89,12 +89,12 @@ export function renderTabBar(renderAll, drawTimeline) {
   if (!bar) return;
 
   if (tracks.length === 0) {
-    bar.style.display = 'none';
+    bar.classList.remove('visible');
     bar.innerHTML = '';
     return;
   }
 
-  bar.style.display = '';
+  bar.classList.add('visible');
   bar.innerHTML = '';
 
   tracks.forEach((track, idx) => {
@@ -244,7 +244,7 @@ export function renderCueList(drawTimeline) {
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
       </svg>
       <span id="cue-placeholder-text">${hasVideo ? '' : 'Open a VTT file'}</span>
-      <div class="transcribe-cta${hasVideo && !hasTracks ? ' visible' : ''}" id="transcribe-cta">
+      <div class="transcribe-cta${hasVideo ? ' visible' : ''}" id="transcribe-cta">
         <button type="button" class="btn-transcribe-lg" id="btn-transcribe-lg"${hasVideo ? '' : ' disabled'}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
           Transcribe with AI
