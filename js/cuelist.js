@@ -1,4 +1,5 @@
 // js/cuelist.js — tab bar, per-track cue list, cue manipulation, quality panel
+let _dropdownCleanup = null;
 import {
   tracks, activeTrackIdx, activeTrack,
   duration, videoFileName, MIN_DUR
@@ -174,13 +175,13 @@ export function renderTabBar(renderAll, drawTimeline) {
   addWrap.className = 'track-add-wrap';
 
   const addBtn = document.createElement('button');
-  addBtn.className = 'track-add-btn';
+  addBtn.className = 'track-add';
   addBtn.textContent = '+';
   addBtn.title = 'Add track';
   addBtn.disabled = !canAddTrack();
 
   const dropdown = document.createElement('div');
-  dropdown.className = 'track-add-dropdown';
+  dropdown.className = 'track-add-menu';
 
   const optImport = document.createElement('button');
   optImport.className = 'track-add-option';
@@ -215,10 +216,12 @@ export function renderTabBar(renderAll, drawTimeline) {
     dropdown.classList.toggle('visible');
   });
 
-  // Close dropdown on outside click
-  document.addEventListener('click', () => {
-    dropdown.classList.remove('visible');
-  }, { once: true });
+  // Close dropdown on outside click (clean up previous listener)
+  if (_dropdownCleanup) _dropdownCleanup();
+  dropdown.addEventListener('click', e => e.stopPropagation());
+  function closeDropdown() { dropdown.classList.remove('visible'); }
+  document.addEventListener('click', closeDropdown);
+  _dropdownCleanup = () => document.removeEventListener('click', closeDropdown);
 
   addWrap.append(addBtn, dropdown);
   bar.appendChild(addWrap);
