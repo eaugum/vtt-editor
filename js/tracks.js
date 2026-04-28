@@ -50,14 +50,7 @@ export function setActiveTrack(idx) {
 
 export function toggleTrackVisibility(idx) {
   if (idx < 0 || idx >= tracks.length) return;
-  const track = tracks[idx];
-  const visibleCount = tracks.filter(t => t.visible).length;
-  if (track.visible && visibleCount <= 1 && idx === activeTrackIdx) return;
-  track.visible = !track.visible;
-  if (!track.visible && idx === activeTrackIdx) {
-    const nextVisible = tracks.findIndex(t => t.visible);
-    if (nextVisible >= 0) setActiveTrackIdx(nextVisible);
-  }
+  tracks[idx].visible = !tracks[idx].visible;
 }
 
 export function canAddTrack() {
