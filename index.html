@@ -224,12 +224,14 @@
       overflow: hidden;
     }
     #left-hdr {
-      padding: 8px 12px;
       border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #left-hdr-title-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
+      gap: 6px;
+      padding: 6px 12px 2px;
     }
     #left-hdr .lbl {
       font-size: 10.5px;
@@ -237,6 +239,17 @@
       text-transform: uppercase;
       letter-spacing: 0.9px;
       color: var(--text3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    #left-hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 12px 6px;
     }
     #cue-count { font-size: 11px; color: var(--text3); }
     .add-cue-btn {
@@ -1328,19 +1341,23 @@
   <div id="left">
     <div id="tab-bar"></div>
     <div id="left-hdr">
-      <span class="lbl" id="left-hdr-title">Subtitles</span>
-      <span id="cue-count"></span>
-      <button type="button" id="btn-track-visibility" class="add-cue-btn" title="Toggle track visibility" style="display:none">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-      <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with AI">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
-        Transcribe
-      </button>
-      <button type="button" id="btn-add-cue" class="add-cue-btn" title="Add new cue in first available gap">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Cue
-      </button>
+      <div id="left-hdr-title-row">
+        <span class="lbl" id="left-hdr-title">Subtitles</span>
+        <span id="cue-count"></span>
+      </div>
+      <div id="left-hdr-actions">
+        <button type="button" id="btn-track-visibility" class="add-cue-btn" title="Toggle track visibility" style="display:none">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with AI">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
+          Transcribe
+        </button>
+        <button type="button" id="btn-add-cue" class="add-cue-btn" title="Add new cue in first available gap">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Cue
+        </button>
+      </div>
     </div>
     <div id="search-row">
       <div class="search-wrap">
