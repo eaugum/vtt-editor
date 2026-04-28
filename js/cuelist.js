@@ -7,7 +7,7 @@ import {
 import { fmtTs, clamp, escapeHtml, parseTs } from './cues.js';
 import {
   createTrack, removeTrack, renameTrack,
-  setActiveTrack, toggleTrackVisibility, canAddTrack
+  setActiveTrack, toggleTrackVisibility, canAddTrack, reorderTrack
 } from './tracks.js';
 import {
   pushUndo, snapshotCues, refreshUndoButtonState,
@@ -156,6 +156,31 @@ export function renderTabBar(renderAll, drawTimeline) {
         if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
         if (ev.key === 'Escape') { input.value = track.label; input.blur(); }
       });
+    });
+
+    // Drag to reorder
+    tab.draggable = true;
+    tab.addEventListener('dragstart', e => {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(idx));
+      tab.style.opacity = '0.4';
+    });
+    tab.addEventListener('dragend', () => { tab.style.opacity = ''; });
+    tab.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      tab.classList.add('drag-over');
+    });
+    tab.addEventListener('dragleave', () => { tab.classList.remove('drag-over'); });
+    tab.addEventListener('drop', e => {
+      e.preventDefault();
+      tab.classList.remove('drag-over');
+      const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+      if (!isNaN(fromIdx) && fromIdx !== idx) {
+        reorderTrack(fromIdx, idx);
+        renderAll();
+        drawTimeline();
+      }
     });
 
     tab.append(dot, label, closeBtn);

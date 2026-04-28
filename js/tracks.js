@@ -53,6 +53,22 @@ export function toggleTrackVisibility(idx) {
   tracks[idx].visible = !tracks[idx].visible;
 }
 
+export function reorderTrack(fromIdx, toIdx) {
+  if (fromIdx < 0 || fromIdx >= tracks.length) return;
+  if (toIdx < 0 || toIdx >= tracks.length) return;
+  if (fromIdx === toIdx) return;
+  const [moved] = tracks.splice(fromIdx, 1);
+  tracks.splice(toIdx, 0, moved);
+  // Keep activeTrackIdx pointing at the same track
+  if (activeTrackIdx === fromIdx) {
+    setActiveTrackIdx(toIdx);
+  } else if (fromIdx < activeTrackIdx && toIdx >= activeTrackIdx) {
+    setActiveTrackIdx(activeTrackIdx - 1);
+  } else if (fromIdx > activeTrackIdx && toIdx <= activeTrackIdx) {
+    setActiveTrackIdx(activeTrackIdx + 1);
+  }
+}
+
 export function canAddTrack() {
   return tracks.length < MAX_TRACKS;
 }

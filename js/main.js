@@ -87,7 +87,7 @@ initMainResizer();
 
 const TL_HEIGHT_MIN = 120;
 const TL_HEIGHT_MAX_FRAC = 0.4;
-let tlHeight = 120;
+let tlHeight = 180;
 
 function initTlResizer() {
   const resizer = document.getElementById('tl-resizer');
