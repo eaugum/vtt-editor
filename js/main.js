@@ -11,7 +11,7 @@ import { drawTimeline, initTimelineInteraction, initTimelineZoom, centerViewOnPl
 import { updateSubtitle, updateSubtitleSize } from './overlay.js';
 import { refreshUndoButtonState, pushUndo, snapshotCues, applyUndo, undoTextTimer, setUndoTextTimer } from './undo.js';
 import { initSearch, syncSearchUI, updateSearchMsg, getSearchMatches } from './search.js';
-import { saveVTT, openVTTFilePicker, openVideoFilePicker, initDragDrop, scheduleSave, refreshSaveButtonState, setDot } from './fileio.js';
+import { saveVTT, openVTTFilePicker, openVideoFilePicker, loadMuxVideo, initDragDrop, scheduleSave, refreshSaveButtonState, setDot } from './fileio.js';
 import { renderTabBar, renderCueList, updateActiveCue, updateQualityPanel, refreshCueTs, addCue, refreshAddCueButtonState, refreshExtendButtonState, extendCueToNext, updateLeftHeader } from './cuelist.js';
 import { initTranscribeUI, updateTranscribeUI, txShowConsentOrProceed } from './transcribe.js';
 
@@ -293,6 +293,54 @@ document.getElementById('status-area').addEventListener('mouseleave', e => {
 // ═══════════════════════════════════════════════════════
 document.getElementById('btn-vid').addEventListener('click', () => openVideoFilePicker(drawTimeline, renderAll));
 document.getElementById('btn-vtt').addEventListener('click', () => openVTTFilePicker(drawTimeline, renderAll));
+
+// ── Mux playback ID modal ──────────────────────────────
+(function initMuxModal() {
+  const modal = document.getElementById('mux-modal');
+  const input = document.getElementById('mux-playback-id');
+  const errEl = document.getElementById('mux-modal-error');
+  const loadBtn = document.getElementById('mux-load');
+  if (!modal || !input) return;
+
+  function open() {
+    errEl.style.display = 'none';
+    modal.classList.remove('hidden');
+    setTimeout(() => input.focus(), 0);
+  }
+  function close() { modal.classList.add('hidden'); }
+  function showError(msg) {
+    errEl.textContent = msg;
+    errEl.style.display = '';
+  }
+
+  async function submit() {
+    const id = input.value.trim();
+    if (!/^[A-Za-z0-9]{10,200}$/.test(id)) {
+      showError('That doesn’t look like a valid Mux playback ID.');
+      return;
+    }
+    errEl.style.display = 'none';
+    loadBtn.disabled = true;
+    const prevLabel = loadBtn.textContent;
+    loadBtn.textContent = 'Loading…';
+    try {
+      await loadMuxVideo(id, drawTimeline, renderAll);
+      close();
+    } catch (e) {
+      showError(e.message || 'Could not load this Mux video.');
+    } finally {
+      loadBtn.disabled = false;
+      loadBtn.textContent = prevLabel;
+    }
+  }
+
+  document.getElementById('btn-mux').addEventListener('click', open);
+  loadBtn.addEventListener('click', submit);
+  document.getElementById('mux-cancel').addEventListener('click', close);
+  document.getElementById('mux-modal-close').addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+})();
 document.getElementById('btn-save').addEventListener('click', () => saveVTT());
 document.getElementById('btn-undo').addEventListener('click', () => applyUndo(renderAll));
 document.getElementById('btn-add-cue').addEventListener('click', () => addCue(drawTimeline));

@@ -1,5 +1,5 @@
 // js/transcribe.js — Claude transcription with multi-track support
-import { videoFileName, duration, tracks } from './state.js';
+import { videoFileName, duration, tracks, videoSource, muxPlaybackId } from './state.js';
 import { fmtTs } from './cues.js';
 import { createTrack } from './tracks.js';
 import { _capturedVideoFile } from './fileio.js';
@@ -263,7 +263,7 @@ async function txStartTranscription() {
   txOpenProgressModal();
   txStartTimer();
 
-  if (!_capturedVideoFile) {
+  if (videoSource !== 'mux' && !_capturedVideoFile) {
     txStopTimer();
     txCloseProgressModal();
     txOpenErrorModal('Video file is not available. Please reload the video and try again.');
@@ -276,6 +276,11 @@ async function txStartTranscription() {
   const apikeyInput = document.getElementById('tx-apikey-input');
   const clientKey = apikeyInput ? apikeyInput.value.trim() : '';
   txSaveApiKey(clientKey);
+
+  if (videoSource === 'mux') {
+    await txTranscribeMux(language, clientKey);
+    return;
+  }
 
   try {
     const { mono, sampleRate, silenceOffsetSec } = await extractAudioMono(_capturedVideoFile);
@@ -373,6 +378,49 @@ async function txStartTranscription() {
     txOpenPreviewModal(txPendingCues, txPendingUsage);
 
   } catch (err) {
+    txStopTimer();
+    txCloseProgressModal();
+    txOpenErrorModal(err.message || 'Network error — could not reach the transcription service.');
+  }
+}
+
+// ── Mux server-side transcription ────────────────────
+async function txTranscribeMux(language, clientKey) {
+  txLog('Extracting audio from the Mux stream on the server…');
+  const slowTimer = setTimeout(
+    () => txLog('Still working — long videos take a while to download and transcribe…'),
+    8000
+  );
+
+  try {
+    const resp = await fetch('/api/transcribe-mux', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playbackId: muxPlaybackId, language, clientKey }),
+    });
+    clearTimeout(slowTimer);
+
+    if (!resp.ok) {
+      let errMsg = `Server error ${resp.status}`;
+      try { const j = await resp.json(); errMsg = j.error || errMsg; } catch {}
+      txStopTimer();
+      txCloseProgressModal();
+      txOpenErrorModal(errMsg);
+      return;
+    }
+
+    const data = await resp.json();
+    const cues = data.cues || [];
+    cues.sort((a, b) => a.start - b.start);
+
+    txStopTimer();
+    txCloseProgressModal();
+
+    txPendingCues = cues;
+    txPendingUsage = data.usage || null;
+    txOpenPreviewModal(txPendingCues, txPendingUsage);
+  } catch (err) {
+    clearTimeout(slowTimer);
     txStopTimer();
     txCloseProgressModal();
     txOpenErrorModal(err.message || 'Network error — could not reach the transcription service.');

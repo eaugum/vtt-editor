@@ -5,6 +5,7 @@ import {
   setVideoWidth, setVideoHeight,
   setDuration, setTlZoom, setTlScrollT,
   setWaveformPeaks, setWaveformLoading,
+  setVideoSource, setMuxPlaybackId,
   videoFileName,
 } from './state.js';
 import { parseVTT, serializeVTT } from './cues.js';
@@ -22,8 +23,10 @@ export async function loadVideoFile(file, drawTimeline, renderAll) {
   setVideoWidth(null);
   setVideoHeight(null);
   _capturedVideoFile = file;
+  teardownHls();
 
   const vid = document.getElementById('vid');
+  vid.removeAttribute('poster');
   vid.src = URL.createObjectURL(file);
   vid.load();
   vid.addEventListener('loadedmetadata', () => {
@@ -41,6 +44,8 @@ export async function loadVideoFile(file, drawTimeline, renderAll) {
     renderAll();
   }, { once: true });
 
+  setVideoSource('local');
+  setMuxPlaybackId(null);
   setVideoFileName(file.name);
   setVideoFileSize(file.size);
   document.getElementById('tl-area').classList.remove('tl-area-no-video');
@@ -49,6 +54,90 @@ export async function loadVideoFile(file, drawTimeline, renderAll) {
   setWaveformLoading(true);
   drawTimeline();
   loadWaveform(file, drawTimeline);
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOAD VIDEO FROM MUX  (HLS stream, no local file)
+// ═══════════════════════════════════════════════════════
+let _hls = null;
+
+function teardownHls() {
+  if (_hls) {
+    try { _hls.destroy(); } catch (_) {}
+    _hls = null;
+  }
+}
+
+export function loadMuxVideo(playbackId, drawTimeline, renderAll) {
+  return new Promise((resolve, reject) => {
+    const vid = document.getElementById('vid');
+    teardownHls();
+    _capturedVideoFile = null;
+    setVideoWidth(null);
+    setVideoHeight(null);
+
+    const src = `https://stream.mux.com/${playbackId}.m3u8`;
+    vid.poster = `https://image.mux.com/${playbackId}/thumbnail.jpg`;
+
+    let settled = false;
+    const onMeta = () => {
+      if (settled) return;
+      settled = true;
+      setDuration(vid.duration);
+      setVideoWidth(vid.videoWidth);
+      setVideoHeight(vid.videoHeight);
+      setTlZoom(1);
+      setTlScrollT(0);
+      const zoomEl = document.getElementById('tl-zoom-label');
+      if (zoomEl) zoomEl.textContent = '1×';
+      const zo = document.getElementById('tl-zoom-out');
+      const zi = document.getElementById('tl-zoom-in');
+      if (zo) zo.disabled = true;
+      if (zi) zi.disabled = false;
+
+      setVideoSource('mux');
+      setMuxPlaybackId(playbackId);
+      setVideoFileName(`Mux · ${playbackId}`);
+      setVideoFileSize(null);
+      document.getElementById('tl-area').classList.remove('tl-area-no-video');
+
+      // Streamed source has no local bytes — no waveform.
+      setWaveformPeaks(null);
+      setWaveformLoading(false);
+      renderAll();
+      drawTimeline();
+      resolve();
+    };
+    const fail = (msg) => {
+      if (settled) return;
+      settled = true;
+      teardownHls();
+      reject(new Error(msg));
+    };
+
+    vid.addEventListener('loadedmetadata', onMeta, { once: true });
+
+    if (vid.canPlayType('application/vnd.apple.mpegurl')) {
+      // Safari / iOS play HLS natively
+      vid.addEventListener('error', () => fail('Could not load this Mux video. Check the playback ID.'), { once: true });
+      vid.src = src;
+      vid.load();
+    } else if (window.Hls && window.Hls.isSupported()) {
+      const hls = new window.Hls();
+      _hls = hls;
+      hls.on(window.Hls.Events.ERROR, (_evt, data) => {
+        if (!data || !data.fatal) return;
+        const msg = data.response && (data.response.code === 403)
+          ? 'This Mux video uses a signed playback policy, which is not supported. Only public playback IDs work.'
+          : 'Could not load this Mux video. Check the playback ID.';
+        fail(msg);
+      });
+      hls.loadSource(src);
+      hls.attachMedia(vid);
+    } else {
+      fail('Your browser does not support HLS streaming.');
+    }
+  });
 }
 
 // ═══════════════════════════════════════════════════════

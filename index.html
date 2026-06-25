@@ -1256,6 +1256,28 @@
   </div>
 </div>
 
+<!-- ── Mux playback ID modal ──────────────── -->
+<div id="mux-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mux-modal-title">
+  <div class="tx-modal-box">
+    <button type="button" class="tx-modal-close-btn" id="mux-modal-close" aria-label="Close">×</button>
+    <div class="tx-modal-body">
+      <h2 class="tx-modal-title" id="mux-modal-title">Open from Mux</h2>
+      <p class="tx-modal-desc">Paste a Mux playback ID to stream the video. Only public playback IDs are supported.</p>
+      <div class="tx-apikey-row">
+        <label for="mux-playback-id">Playback ID</label>
+        <input type="text" id="mux-playback-id" class="tx-apikey-input"
+          placeholder="e.g. PXIn3OBY4XWjzhuAk2opI4HkA7pzn2M1xy0001SDHayEk"
+          autocomplete="off" spellcheck="false">
+        <p class="tx-error-msg" id="mux-modal-error" style="display:none;"></p>
+      </div>
+      <div class="tx-modal-actions">
+        <button type="button" id="mux-load" class="primary">Load video</button>
+        <button type="button" id="mux-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ── Progress modal ─────────────────────── -->
 <div id="progress-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
   <div class="tx-modal-box">
@@ -1313,6 +1335,11 @@
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
       <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
     </svg>Open video
+  </button>
+  <button id="btn-mux" title="Stream a video from Mux by playback ID">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M5 3l14 9-14 9V3z"/>
+    </svg>Open from Mux
   </button>
   <button id="btn-vtt">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -1437,6 +1464,7 @@
   </div>
 </div>
 
+<script src="js/vendor/hls.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

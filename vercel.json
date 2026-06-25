@@ -2,6 +2,11 @@
   "functions": {
     "api/transcribe.js": {
       "maxDuration": 120
+    },
+    "api/transcribe-mux.js": {
+      "maxDuration": 300,
+      "memory": 1024,
+      "includeFiles": "node_modules/ffmpeg-static/**"
     }
   }
 }

@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "ffmpeg-static": "^5.2.0",
     "openai": "^4.97.0"
   },
   "engines": {

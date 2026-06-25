@@ -36,6 +36,11 @@ export let videoWidth = null;
 export let videoHeight = null;
 export let duration = 0;
 export let videoFPS = 25;
+export let videoSource = null;     // 'local' | 'mux'
+export let muxPlaybackId = null;   // set when videoSource === 'mux'
+
+export function setVideoSource(v) { videoSource = v; }
+export function setMuxPlaybackId(v) { muxPlaybackId = v; }
 
 export function setVideoFileName(v) { videoFileName = v; }
 export function setVideoFileSize(v) { videoFileSize = v; }
