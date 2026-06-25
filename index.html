@@ -1256,6 +1256,51 @@
   </div>
 </div>
 
+<!-- ── Translate modal ────────────────────── -->
+<div id="translate-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="translate-modal-title">
+  <div class="tx-modal-box">
+    <div class="tx-modal-body">
+      <h2 class="tx-modal-title" id="translate-modal-title">Translate subtitles</h2>
+      <p class="tx-modal-desc">The current track's text is sent to OpenAI for translation. Timestamps are kept; the result is imported as a new track.</p>
+      <div class="tx-lang-row">
+        <label for="tr-lang-select">Translate to:</label>
+        <select id="tr-lang-select" class="tx-lang-select">
+          <option value="English">English</option>
+          <option value="Norwegian">Norwegian</option>
+          <option value="Swedish">Swedish</option>
+          <option value="Danish">Danish</option>
+          <option value="Finnish">Finnish</option>
+          <option value="German">German</option>
+          <option value="French">French</option>
+          <option value="Spanish">Spanish</option>
+          <option value="Portuguese">Portuguese</option>
+          <option value="Italian">Italian</option>
+          <option value="Dutch">Dutch</option>
+          <option value="Polish">Polish</option>
+          <option value="Russian">Russian</option>
+          <option value="Japanese">Japanese</option>
+          <option value="Korean">Korean</option>
+          <option value="Chinese">Chinese</option>
+          <option value="Arabic">Arabic</option>
+        </select>
+      </div>
+      <div class="tx-apikey-row">
+        <label for="tr-apikey-input">OpenAI API key</label>
+        <div class="tx-apikey-wrap">
+          <input type="password" id="tr-apikey-input" class="tx-apikey-input"
+            placeholder="sk-…" autocomplete="off" spellcheck="false">
+          <button type="button" class="tx-apikey-toggle" id="tr-apikey-toggle" title="Show/hide key" tabindex="-1">👁</button>
+        </div>
+        <p class="tx-apikey-hint">Your key is stored locally in your browser and never logged by this service.</p>
+      </div>
+      <div class="tx-modal-actions">
+        <button type="button" id="tr-translate" class="primary">Translate</button>
+        <button type="button" id="tr-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ── Mux playback ID modal ──────────────── -->
 <div id="mux-modal" class="tx-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mux-modal-title">
   <div class="tx-modal-box">
@@ -1380,6 +1425,10 @@
         <button type="button" id="btn-transcribe-sm" class="add-cue-btn" title="Transcribe with AI">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l3 3"/><path d="M19 3l2 2-6 6-2-2 6-6z"/></svg>
           Transcribe
+        </button>
+        <button type="button" id="btn-translate" class="add-cue-btn" title="Translate this track to another language" style="display:none">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 5h7M9 3v2c0 4-2 7-5 9"/><path d="M5 11c0 2 2 4 5 4"/><path d="M13 19l4-9 4 9M14.5 16h5"/></svg>
+          Translate
         </button>
         <button type="button" id="btn-add-cue" class="add-cue-btn" title="Add new cue in first available gap">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>

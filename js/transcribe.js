@@ -9,6 +9,7 @@ import { _capturedVideoFile } from './fileio.js';
 // ═══════════════════════════════════════════════════════
 let txPendingCues = null;
 let txPendingUsage = null;
+let txPendingLabel = null;
 
 export function updateTranscribeUI() {
   const hasVideo = !!videoFileName && duration > 0;
@@ -39,14 +40,18 @@ function txCloseConsentModal() {
   document.getElementById('consent-modal').classList.add('hidden');
 }
 
-function txOpenProgressModal() {
+export function txOpenProgressModal() {
   document.getElementById('progress-modal').classList.remove('hidden');
 }
-function txCloseProgressModal() {
+export function txCloseProgressModal() {
   document.getElementById('progress-modal').classList.add('hidden');
 }
 
-function txOpenPreviewModal(previewCues, usage) {
+export function txOpenPreviewModal(previewCues, usage, label) {
+  txPendingCues  = previewCues;
+  txPendingUsage = usage;
+  txPendingLabel = label;
+
   const listEl = document.getElementById('preview-cue-list');
   const metaEl = document.getElementById('preview-modal-meta');
   const tokenRow = document.getElementById('preview-token-row');
@@ -99,9 +104,10 @@ function txClosePreviewModal() {
   document.getElementById('preview-modal').classList.add('hidden');
   txPendingCues  = null;
   txPendingUsage = null;
+  txPendingLabel = null;
 }
 
-function txOpenErrorModal(msg) {
+export function txOpenErrorModal(msg) {
   document.getElementById('error-modal-msg').textContent = msg || 'Unknown error';
   document.getElementById('error-modal').classList.remove('hidden');
 }
@@ -121,7 +127,7 @@ function txFmtElapsed(sec) {
   const s = Math.floor(sec % 60);
   return m + ':' + String(s).padStart(2, '0');
 }
-function txStartTimer() {
+export function txStartTimer() {
   _txTimerStart = Date.now();
   const timerEl = document.getElementById('tx-timer');
   if (timerEl) timerEl.textContent = '0:00';
@@ -131,12 +137,12 @@ function txStartTimer() {
     if (el) el.textContent = txFmtElapsed(txTimerElapsed());
   }, 500);
 }
-function txStopTimer() {
+export function txStopTimer() {
   clearInterval(_txTimerInterval);
   _txTimerInterval = null;
 }
 
-function txLog(msg) {
+export function txLog(msg) {
   const logEl = document.getElementById('tx-log');
   const titleEl = document.getElementById('progress-modal-title');
   if (titleEl) titleEl.textContent = msg;
@@ -155,7 +161,7 @@ function txLog(msg) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
-function txClearLog() {
+export function txClearLog() {
   const logEl = document.getElementById('tx-log');
   if (logEl) logEl.innerHTML = '';
   const timerEl = document.getElementById('tx-timer');
@@ -369,13 +375,12 @@ async function txStartTranscription() {
     txStopTimer();
     txCloseProgressModal();
 
-    txPendingCues  = allCues;
-    txPendingUsage = hasAnyUsage ? {
+    const usage = hasAnyUsage ? {
       estimatedCostUsd: hasEstimatedCost ? totalCostUsd : null,
       audioDuration: totalDurationSec > 0 ? Math.round(totalDurationSec) : (totalDuration || null),
       detectedLanguage: detectedLanguage || null,
     } : null;
-    txOpenPreviewModal(txPendingCues, txPendingUsage);
+    txOpenPreviewModal(allCues, usage, `AI — ${detectedLanguage || 'Unknown'}`);
 
   } catch (err) {
     txStopTimer();
@@ -416,9 +421,8 @@ async function txTranscribeMux(language, clientKey) {
     txStopTimer();
     txCloseProgressModal();
 
-    txPendingCues = cues;
-    txPendingUsage = data.usage || null;
-    txOpenPreviewModal(txPendingCues, txPendingUsage);
+    const usage = data.usage || null;
+    txOpenPreviewModal(cues, usage, `AI — ${usage?.detectedLanguage || 'Unknown'}`);
   } catch (err) {
     clearTimeout(slowTimer);
     txStopTimer();
@@ -431,8 +435,7 @@ async function txTranscribeMux(language, clientKey) {
 export function txApproveImport(renderAll) {
   if (!txPendingCues) return;
 
-  const lang = txPendingUsage?.detectedLanguage || 'Unknown';
-  const label = `AI — ${lang}`;
+  const label = txPendingLabel || `AI — ${txPendingUsage?.detectedLanguage || 'Unknown'}`;
   const cues = txPendingCues.map((c, i) => ({ id: Date.now() + i, start: c.start, end: c.end, text: c.text }));
   createTrack({ label, cues });
 
@@ -444,11 +447,11 @@ export function txApproveImport(renderAll) {
 // ── API key persistence ──────────────────────────────
 const TX_APIKEY_STORAGE = 'vtteditor_tx_apikey_v1';
 
-function txSaveApiKey(val) {
+export function txSaveApiKey(val) {
   if (val) localStorage.setItem(TX_APIKEY_STORAGE, val);
   else localStorage.removeItem(TX_APIKEY_STORAGE);
 }
-function txLoadApiKey() {
+export function txLoadApiKey() {
   return localStorage.getItem(TX_APIKEY_STORAGE) || '';
 }
 

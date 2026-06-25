@@ -14,6 +14,7 @@ import { initSearch, syncSearchUI, updateSearchMsg, getSearchMatches } from './s
 import { saveVTT, openVTTFilePicker, openVideoFilePicker, loadMuxVideo, initDragDrop, scheduleSave, refreshSaveButtonState, setDot } from './fileio.js';
 import { renderTabBar, renderCueList, updateActiveCue, updateQualityPanel, refreshCueTs, addCue, refreshAddCueButtonState, refreshExtendButtonState, extendCueToNext, updateLeftHeader } from './cuelist.js';
 import { initTranscribeUI, updateTranscribeUI, txShowConsentOrProceed } from './transcribe.js';
+import { initTranslateUI, updateTranslateUI } from './translate.js';
 
 // ═══════════════════════════════════════════════════════
 //  HELPERS
@@ -48,6 +49,7 @@ function renderAll() {
   updateSubtitle();
   updateSubtitleSize();
   updateTranscribeUI();
+  updateTranslateUI();
   updateStatusDisplay();
   updateLeftHeader(renderAll, drawTimeline);
   updateQualityPanel(track ? track.qualityPanelIdx : -1);
@@ -435,6 +437,7 @@ initDragDrop(drawTimeline, renderAll);
 initTimelineInteraction(renderAll, refreshCueTs, updateQualityPanel);
 initTimelineZoom(drawTimeline);
 initTranscribeUI(renderAll);
+initTranslateUI();
 
 refreshSaveButtonState();
 refreshAddCueButtonState();
